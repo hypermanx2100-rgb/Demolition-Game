@@ -2,7 +2,7 @@
 
 ## Playable Prototype Demolition Game
 
-**Plunger Yard** is a side-on arcade physics game with two playable buildings. Select **Wafer Tower** for a vertical block collapse or **Little Red Barn** for a tumbling roof. Clear the yard, fit up to two arrow tokens, push the plunger, and watch where the toy pieces land. The intact barn has seven sections. At launch, both doors split in two and the roof splits in three, giving eleven independently simulated barn pieces.
+**Plunger Yard** is a side-on arcade physics game with two playable buildings. Select **Wafer Tower** for a vertical block collapse or **Little Red Barn** for a tumbling roof. Inspect the lower panels, lift a cover to reveal a toy socket, and fit up to two arrow tokens. Push the plunger and follow the spark to the first beat. The intact barn has seven sections. At launch, both doors split in two and the roof splits in three, giving eleven independently simulated barn pieces.
 
 ## Play on Windows
 
@@ -21,46 +21,54 @@ Open [Wafer Tower](http://localhost:8765/?yard=tower) or [the barn](http://local
 ## Controls
 
 - Use the building title dropdown to switch yards. Each yard remembers its current setup while the page stays open.
-- Tap or click **Crate** or **Hay bale** on the board or the setup bench to clear it.
-- Tap an arrow socket or its bench button to fit a token. To move a token, tap its occupied socket and then an empty one. To take it back, choose **Remove** and tap its socket.
-- **Hit the plunger** starts a short countdown. **Skip countdown** launches immediately. There is no prep time limit.
-- **Replay** plays the recorded tumble. Switch the speed button between 1× and ½×. **Replay from start** rewinds playback. **Try again** brings back the exact fitted tokens and cleared props from just before the launch. **Full reset** restores the untouched setup for the selected building.
+- Choose **Inspect** for a close-up. Tap a cover to lift it, then tap the exposed arrow to fit its token. The three bench buttons do the same thing. **Wide view** shows the whole building again.
+- Choose two Small tokens or one Jumbo. Each Small costs one pip and Jumbo uses both. **Flip arrows** mirrors the sideways motion. Tap a fitted token, then another open socket to move it. **Remove** returns a fitted token to the tray.
+- Choose **Together**, **Quick echo**, or **Late echo**. With an echo the first token you fit opens the tumble. The second plays its move while pieces are falling.
+- **Hit the plunger** sends a spark along the fuse. Choose **Skip fuse** to jump straight to the release.
+- **Replay** plays the recorded fall, comic bursts, and rubble at 1× or ½×. **Try again** restores your open panels, zoom, tokens, size, arrows and rhythm. **Full reset** starts the selected yard fresh.
 - **Sound** and **Reduce shake** are independent preferences. The latter starts from the device’s reduced-motion setting. The bench buttons, including all three sockets, support Tab and Enter or Space.
 
 ## Play the eight-story tower
 
 The tower uses 21 durable blue floor tiles and 21 striped golden window blocks called wafers. Neighboring tiles clip together into floors. A wafer accumulates damage while it is squeezed between bodies. Its folds flatten, its glass cracks, and it breaks into two smaller collision bodies. The tiles keep falling and settle among the fragments.
 
-Start with **Full reset**, leave both yard props in place, and fit a single token.
+Start with **Full reset**. Tap the named panel twice to lift it and fit a single Small token.
 
 | Token | What to watch | Floors down | Wafers crushed | Total |
 | --- | --- | ---: | ---: | ---: |
-| Tuck | Follow the W on the crown. It drops almost straight down onto the layered pile. | 8 of 8 | 20 of 21 | **1,400** |
+| Tuck | Follow the W on the crown. It drops almost straight down onto the layered pile. | 8 of 8 | 20 of 21 | **1,550** |
 | Pop | The crown tumbles to the far side of the neighbor’s fence. | 8 of 8 | 13 of 21 | **1,100** |
 
-For Tuck, eight floors earn 800 base points. Clean Drop adds 300, No Spill adds 200, and Spare Token adds 100. Pop earns the same base and Clean Drop. Its crown crosses the line, which costs both remaining bonuses. A floor counts once when at least half its original tile area descends past its drop threshold. The live wafer counter measures material breaks and awards no extra points.
+For Tuck, eight floors earn 800 base points. Clean Drop adds 300, No Spill adds 200, Spare Token adds 100, and Low Pile adds 150 for a final pile 40% of its starting height. Pop earns the same base and Clean Drop. Its crown crosses the line. A floor counts once when at least half its original tile area descends past its drop threshold. The live wafer counter measures material breaks and awards no extra points.
 
-Choose **Replay** and switch to half speed to follow an individual piece. **Try again** restores the prepared tower. Tap Tuck and then Pop to move the same token before the next launch.
+Choose **Replay** and switch to half speed to follow an individual piece. **Try again** restores the prepared tower. Tap the fitted Tuck, then tap Pop twice to lift its panel and move the same token.
 
 Earlier prototype footage: [Watch the vertical collapse](evidence/tower-drop.webm) · [Settled pile and score](evidence/tower-vertical-pile.png) · [Narrow touch layout](evidence/tower-mobile-prep.png) · [Crown spill](evidence/tower-mobile-spill.png)
 
 ## Reproduce the two barn outcomes
 
-Use **Full reset** and clear **Crate** and **Hay bale**. Leave one of the two tokens unused.
+Use **Full reset**. Keep the default Small size. Tap the named panel twice and hit the plunger. Both runs leave one pip unused and finish above the Low Pile threshold.
 
 | Fit this token | Sections down | Clean Drop | No Spill | Spare Token | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Tuck ↓ | 7 of 7, 700 base | +300 | +200 | +100 | **1,300** |
 | Pop ↗ | 5 of 7, 500 base | +300 | 0 | 0 | **800** |
 
-To go from one run to the other, choose **Try again**, tap the fitted token, tap the other socket, then hit the plunger. In the Pop run the roof turns over, crosses the neighbor’s fence, and comes to rest across it.
+To go from one run to the other, choose **Try again**, tap the fitted token, lift the other cover, tap the exposed socket, then hit the plunger. In the Pop run the roof turns over, crosses the neighbor’s fence, and comes to rest across it.
 
 A hard ground hit turns a split door panel into a low, permanent pile. Wafer chips can also bed into the ground when another piece presses down on them. The result reports how many deposits landed in the zone. Embedded sections retain their landing credit and earlier spills on the replay tape.
 
 Each of the seven original sections is worth 100 points. A split section counts once when at least half of its area has dropped or toppled near the ground. Clean Drop needs five of seven pieces down. No Spill requires at least one piece down and every roof and wall fragment inside the drop zone for the entire fall. Spare Token requires both awards and an unused token. The occasional Lucky Landing callout carries zero extra points.
 
+## Try a two-beat combo
+
+Open **Wafer Tower**, choose **Full reset**, then fit Small **Sweep** followed by Small **Pop**. Choose **Late echo** and **Flip arrows**, then hit the plunger. Look for ZAP as the tower starts moving and POW when Pop joins in. The tested run scored 1,450 and finished at 27% of its starting height. Replay at half speed to watch the second move reach tiles already in motion.
+
+[Watch the phone-size gameplay clip](evidence/fuse-chain.webm) · [Inspect the lower panels](evidence/inspect-panels.png) · [Follow the fuse](evidence/spark-fuse.png) · [The second beat](evidence/comic-echo.png)
+
 ## Verification
 
+- The fuse, panel controls, echo, half-speed replay, retry and reset were also exercised in Chromium at 1366 × 850 with mouse input and 375 × 667 with emulated touch. The release and echo correspond to recorded simulation frames.
 - The two setups were played through the local browser entry point on a 1440 × 900 desktop viewport and a 375 × 667 simulated touch viewport.
 - Replaying at either speed sampled saved poses without calling the simulation or scoring functions. Try Again restored the original prep controls and canvas pixels. Full reset also matched the untouched scene.
 - On the tower, the desktop mouse run used Tuck and half-speed replay. A 375 × 667 simulated touch run used Pop and full-speed replay. Recorded final piles and restored setup images matched in the same browser rasterization mode.
@@ -71,7 +79,7 @@ Each of the seven original sections is worth 100 points. A split section counts 
 The optional core checks need a modern Node installation (tested with Node 24). Run the tests from the same folder.
 
 ```powershell
-node --test .\test\core.mjs .\test\tower.mjs
+node --test .\test\core.mjs .\test\tower.mjs .\test\arcade.mjs
 ```
 
 Arcade build: [Barn rubble](evidence/arcade-barn.png) · [Tower rubble](evidence/arcade-tower.png)
@@ -83,5 +91,5 @@ Earlier prototype footage: [Desktop prep](evidence/desktop-prep.png) · [Clean d
 - `tower.js` defines the floor layout, toy materials, breakable clips and compaction rule. `buildTower(rows)` takes one tile count per story, bottom first. Contacts carry weight to supporting pieces, and impacts can add wear. A compressed wafer produces two smaller bodies with its combined mass and inherited motion.
 - `run.js` tracks which bodies exist on each frame, along with their poses, compaction and impact events. Slow motion uses the same recorded break frames.
 - `fracture.js` defines the matching jagged seams, local artwork coordinates and convex contact outlines of the door and roof fragments. Damage starts only on launch. Scorch, holes and chipped paint travel with each fragment and replay at its recorded pose.
-- `physics.js` owns the fictional board, convex body geometry, contacts, friction, and fixed simulation steps. The three socket actions give the toys their initial motion. Collisions and gravity determine the rest of the tumble.
+- `physics.js` owns the fictional board, convex body geometry, contacts, friction, and fixed simulation steps. The opening move sets the toys in motion. An optional second move changes their velocities on a game beat. Gravity, contacts and friction drive the tumble between moves.
 - `art.js`, `sound.js`, and `main.js` draw the scene, synthesize optional audio, and connect touch, mouse, and keyboard controls. The materials, labels, and trim move with the bodies.

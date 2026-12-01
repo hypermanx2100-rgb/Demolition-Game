@@ -1,5 +1,4 @@
 import { WORLD, SOCKETS, PROPS, prepBodies as intactBodies, createWorld, advance } from './physics.js';
-import { TOWER_SOCKETS } from './tower.js';
 import { renderScene, scenePoint } from './art.js';
 import { cloneSetup, createRecording, recordFrame, sampleRecording, scoreRun } from './run.js';
 import { createSound } from './sound.js';
@@ -10,12 +9,17 @@ const stage = find('stage');
 const sound = createSound();
 const TOKEN_LIMIT = 2;
 const STEP = 1 / 60;
-const freshSetup = (building='barn') => ({building,tokens:[],cleared:[]});
+const FUSE_TIME = 1.8;
+const freshSetup = (building='barn') => ({
+  building,tokens:[],cleared:PROPS.map(p=>p.id),opened:[],closeUp:false,
+  jumbo:false,flipped:false,rhythm:'quick',
+});
+const usedPips = s => s.tokens.length * (s.jumbo ? 2 : 1);
 const initialBuilding = new URL(location.href).searchParams.get('yard')==='tower' ? 'tower' : 'barn';
 const benches = new Map();
 const phases = ['prep', 'countdown', 'run', 'results', 'replay'];
 const phaseLabels = {
-  prep: 'Prep mode', countdown: 'Stand by', run: 'Live tumble',
+  prep: 'Prep mode', countdown: 'Fuse lit', run: 'Live tumble',
   results: 'Job complete', replay: 'Recorded replay',
 };
 const readPref = (key, fallback) => {
@@ -40,7 +44,6 @@ let effects = [];
 let prepBodies = [];
 let pose = null;
 let countdown = 0;
-let countLabel = 0;
 let accumulator = 0;
 let playhead = 0;
 let speed = 1;
@@ -50,7 +53,7 @@ let lastTick = null;
 let muted = readPref('muted', false);
 let reduced = readPref('reduced', matchMedia('(prefers-reduced-motion: reduce)').matches);
 const isTower = () => setup.building==='tower';
-const sockets = () => isTower() ? TOWER_SOCKETS : SOCKETS;
+const sockets = () => SOCKETS;
 const socketName = (id) => sockets().find((socket) => socket.id === id)?.label || id;
 
 function announce(message) {
@@ -76,35 +79,40 @@ function setPhase(next) {
   find('run-panel').hidden = next !== 'countdown' && next !== 'run';
   find('results-panel').hidden = next !== 'results';
   find('replay-panel').hidden = next !== 'replay';
-  find('countdown').hidden = next !== 'countdown';
+  find('inspect').hidden = next !== 'prep';
   find('skip').hidden = next !== 'countdown';
 }
 
-function refreshPrep(message = 'Tap a fitted token to move it.') {
+function refreshPrep(message = 'Lift a panel to uncover its arrow socket.') {
   prepBodies = intactBodies(setup);
   find('building').value=setup.building;
   find('objective').textContent=isTower() ? 'Pile eight floors into the drop zone. Striped wafers crush under weight.' : 'Bring down the barn inside the drop zone. Mind the neighbor’s fence.';
   find('barn-scoring').hidden=isTower();
   find('tower-scoring').hidden=!isTower();
   find('run-heading').textContent=isTower() ? 'Tower drop' : 'Barn drop';
-  find('token-count').textContent = (TOKEN_LIMIT - setup.tokens.length) + ' available';
+  find('token-count').textContent = (TOKEN_LIMIT - usedPips(setup)) + ' pips free';
   find('prep-message').textContent = message;
   find('stage-hint').textContent = removing ? 'Tap a fitted token to remove it.'
-    : chosen ? 'Choose an empty socket to move this token.' : 'Tap a socket or clear a prop.';
+    : chosen ? 'Choose an empty socket to move this token.' : setup.closeUp ? 'Tap a panel to lift it, then fit its token.' : 'Inspect the lower panels.';
+  find('inspect').textContent=setup.closeUp ? 'Wide view' : 'Inspect';
+  find('inspect').setAttribute('aria-pressed',String(setup.closeUp));
+  find('size').value=setup.jumbo ? 'jumbo' : 'small';
+  find('rhythm').value=setup.rhythm;
+  find('rhythm').disabled=setup.jumbo;
+  find('flip').setAttribute('aria-pressed',String(setup.flipped));
+  find('flip').textContent=setup.flipped ? 'Mirrored' : 'Flip arrows';
+  find('prep-panel').classList.toggle('mirrored',setup.flipped);
   find('remove').setAttribute('aria-pressed', String(removing));
   for (const button of document.querySelectorAll('[data-action="socket"]')) {
     const id = button.dataset.socket;
     const installed = setup.tokens.includes(id);
     button.setAttribute('aria-pressed', String(installed));
-    button.setAttribute('aria-label', socketName(id) + (installed ? ', token fitted' : ', empty socket'));
+    const open=setup.opened.includes(id);
+    const state=!open ? 'Lift panel' : !installed ? 'Fit token' : setup.jumbo ? 'Jumbo' : setup.rhythm==='duet' ? 'Fitted' : setup.tokens.indexOf(id)===0 ? 'Beat 1' : 'Beat 2';
+    button.querySelector('small').textContent=state;
+    button.setAttribute('aria-label',socketName(id)+', '+state);
     button.dataset.selected = String(chosen === id);
     button.classList.toggle('selected', chosen === id);
-  }
-  for (const button of document.querySelectorAll('[data-action="prop"]')) {
-    const clear = setup.cleared.includes(button.dataset.prop);
-    button.disabled = clear;
-    button.classList.toggle('cleared', clear);
-    button.setAttribute('aria-label', (clear ? 'Cleared ' : 'Clear ') + button.dataset.prop);
   }
   announce(message);
   draw();
@@ -122,6 +130,12 @@ function editSocket(id) {
     sound.play('remove');
     return refreshPrep(name + ' token returned to your tray.');
   }
+  if (!setup.opened.includes(id)) {
+    setup.opened.push(id);
+    setup.closeUp=true;
+    sound.play('clear');
+    return refreshPrep(name+' panel open. Tap again to fit, or pick another panel.');
+  }
   if (occupied) {
     chosen = chosen === id ? null : id;
     sound.play('place', 0.45);
@@ -134,20 +148,12 @@ function editSocket(id) {
     sound.play('place');
     return refreshPrep('Moved ' + from + ' token to ' + name + '.');
   }
-  if (setup.tokens.length === TOKEN_LIMIT) {
-    return refreshPrep('Both tokens are fitted. Tap one to move it.');
+  if (usedPips(setup) >= TOKEN_LIMIT) {
+    return refreshPrep('Both pips are in use. Move a fitted token or choose Small.');
   }
   setup.tokens.push(id);
   sound.play('place');
   refreshPrep(name + ' token fitted. Push the plunger when ready.');
-}
-
-function clearProp(id) {
-  if (phase !== 'prep' || setup.cleared.includes(id) || !PROPS.some((p) => p.id === id)) return;
-  setup.cleared.push(id);
-  const prop = PROPS.find((p) => p.id === id);
-  sound.play('clear');
-  refreshPrep(prop.label + ' cleared from the yard.');
 }
 
 function showStage() {
@@ -163,14 +169,13 @@ function startCountdown() {
   preparation = cloneSetup(setup);
   chosen = null;
   removing = false;
-  countdown = 1.8;
-  countLabel = 3;
+  countdown = FUSE_TIME;
   setPhase('countdown');
-  find('countdown').textContent = '3';
-  find('stage-hint').textContent = 'Plunger primed';
-  find('run-message').textContent = 'Here we go. You can skip the count.';
-  announce('Plunger primed. Three, two, one.');
-  sound.play('tick');
+  find('stage-hint').textContent = 'Follow the spark.';
+  find('run-message').textContent = 'The spark is on its way to the toy console.';
+  announce('Fuse lit. Follow the spark or choose Skip fuse.');
+  sound.play('place',.5);
+  draw();
   showStage();
 }
 
@@ -191,7 +196,10 @@ function liveFrame() {
 function launch() {
   if (phase !== 'countdown') return;
   world = createWorld(preparation);
-  effects = [];
+  effects = world.opening.map(id => {
+    const socket=SOCKETS.find(s=>s.id===id);
+    return {type:'beat',socket:id,x:socket.x,y:socket.y,time:0,power:1};
+  });
   accumulator = 0;
   playhead = 0;
   score = null;
@@ -199,7 +207,10 @@ function launch() {
   recording = createRecording(pose);
   setPhase('run');
   find('stage-hint').textContent = isTower() ? 'Watch the striped wafers fold.' : 'Keep the roof inside the fence!';
-  find('run-message').textContent = 'Watch where the pieces land.';
+  const moves = world.opening.map(socketName).join(' + ');
+  find('run-message').textContent = world.echo
+    ? moves + ' plays first. ' + socketName(world.echo.id) + ' is up next.'
+    : moves + ' fired. Watch where the pieces land.';
   announce(isTower() ? 'Tower launched.' : 'Barn launched.');
   sound.play('launch');
   draw();
@@ -211,7 +222,11 @@ function stepWorld() {
   effects = effects.filter((event) => t - event.time < 1.15);
   let peak = 0;
   for (const hit of world.impacts || []) {
-    if (hit.type==='crush' || hit.type==='bed' || effects.length < 30) effects.push({ ...hit, time:t });
+    if (hit.type==='beat') {
+      sound.play('launch');
+      find('run-message').textContent = 'Second beat! ' + socketName(hit.socket) + ' joined the tumble.';
+    }
+    if (hit.type==='beat' || hit.type==='crush' || hit.type==='bed' || effects.length < 30) effects.push({ ...hit, time:t });
     peak = Math.max(peak, hit.power);
   }
   if (peak > 0) sound.play('impact', Math.min(1, peak));
@@ -263,7 +278,7 @@ function showScore(animate) {
 }
 
 function finishRun() {
-  score = scoreRun(recording, { usedTokens: preparation.tokens.length, tokenLimit: TOKEN_LIMIT });
+  score = scoreRun(recording, { usedTokens: usedPips(preparation), tokenLimit: TOKEN_LIMIT });
   sound.play('finish');
   showScore(true);
   announce(find('result-title').textContent + ' ' + score.summary);
@@ -322,7 +337,9 @@ function draw() {
     if (find('stage-hint').textContent!==hint) find('stage-hint').textContent=hint;
   }
   renderScene(canvas, {
-    ...frame, sockets: sockets(), props: PROPS.filter((p) => !setup.cleared.includes(p.id)),
+    ...frame, sockets:sockets().map(s=>setup.flipped ? {...s,dx:-s.dx} : s),
+    opened:setup.opened, closeUp:phase==='prep' && setup.closeUp, jumbo:setup.jumbo,
+    fuse:phase==='countdown' ? 1-countdown/FUSE_TIME : 0,
     placed: setup.tokens, phase, time, shake: reduced ? 0 : frame.shake,
     selectedSocket: chosen, removing,
   });
@@ -333,12 +350,7 @@ function tick(timestamp) {
   lastTick = timestamp;
   if (phase === 'countdown') {
     countdown -= dt;
-    const n = Math.max(0, Math.ceil(countdown / 0.6));
-    if (n !== countLabel && n) {
-      countLabel = n;
-      find('countdown').textContent = String(n);
-      sound.play('tick');
-    }
+    draw();
     if (countdown <= 0) launch();
   } else if (phase === 'run') {
     accumulator += dt;
@@ -354,7 +366,9 @@ function tick(timestamp) {
     // Replay audible impacts only as the playback clock crosses the saved hit.
     let peak = 0;
     for (const hit of pose.events) {
-      if (hit.time > previousTime && hit.time <= playhead) peak = Math.max(peak, hit.power);
+      if (hit.time > previousTime && hit.time <= playhead) {
+        if (hit.type==='beat') sound.play('launch'); else peak = Math.max(peak, hit.power);
+      }
     }
     if (peak) sound.play('impact', peak);
     const progress = find('replay-progress');
@@ -378,7 +392,12 @@ document.addEventListener('click', (event) => {
   sound.unlock();
   switch (button.dataset.action) {
     case 'socket': editSocket(button.dataset.socket); break;
-    case 'prop': clearProp(button.dataset.prop); break;
+    case 'inspect':
+      if (phase==='prep') { setup.closeUp=!setup.closeUp; refreshPrep(setup.closeUp?'Lift a panel to inspect its socket.':'Wide view. Tap Inspect to look closer.'); }
+      break;
+    case 'flip':
+      if (phase==='prep') { setup.flipped=!setup.flipped; refreshPrep(setup.flipped?'Sideways arrows mirrored.':'Original arrow directions.'); }
+      break;
     case 'remove':
       if (phase !== 'prep') break;
       chosen = null;
@@ -409,23 +428,27 @@ canvas.addEventListener('click', (event) => {
     const distance = Math.hypot(p.x - socket.x, p.y - socket.y);
     if (distance <= radius) targets.push({ distance, socket });
   }
-  for (const prop of PROPS.filter((item) => !setup.cleared.includes(item.id))) {
-    const dx = Math.max(0, Math.abs(p.x - prop.x) - prop.w * 0.5);
-    const dy = Math.max(0, Math.abs(p.y - prop.y) - prop.h * 0.5);
-    const distance = Math.hypot(dx, dy);
-    if (distance <= radius * 0.65) targets.push({ distance, prop });
-  }
   const nearest = targets.sort((a, b) => a.distance - b.distance)[0];
   if (nearest?.socket) editSocket(nearest.socket.id);
-  if (nearest?.prop) clearProp(nearest.prop.id);
 });
 
+find('size').addEventListener('change',event=>{
+  if (phase!=='prep') return;
+  if (event.target.value==='jumbo' && setup.tokens.length>1) return refreshPrep('Remove one fitted token first. Jumbo uses both pips.');
+  setup.jumbo=event.target.value==='jumbo';
+  refreshPrep(setup.jumbo?'Jumbo uses both pips for one bigger arcade move.':'Small tokens use one pip each.');
+});
+find('rhythm').addEventListener('change',event=>{
+  if (phase!=='prep') return;
+  setup.rhythm=event.target.value;
+  refreshPrep(setup.rhythm==='duet'?'Both fitted tokens play together.':'Fit two tokens. The second plays on the echo.');
+});
 find('building').addEventListener('change',event=>{
   if (phase!=='prep' && phase!=='results') return;
   benches.set(setup.building,cloneSetup(setup));
   const building=event.target.value;
   const saved=benches.get(building) || freshSetup(building);
-  loadBench(saved,building==='tower' ? 'Try Tuck to press the stack straight down.' : 'Tap a fitted token to move it.',false);
+  loadBench(saved,'Lift a panel to uncover its arrow socket.',false);
   const url=new URL(location.href);
   if (isTower()) url.searchParams.set('yard','tower'); else url.searchParams.delete('yard');
   history.replaceState(null,'',url);
@@ -435,5 +458,5 @@ document.addEventListener('visibilitychange', () => { lastTick = null; });
 new ResizeObserver(draw).observe(canvas);
 setPhase('prep');
 preferences();
-refreshPrep(isTower() ? 'Try Tuck to press the stack straight down.' : undefined);
+refreshPrep();
 requestAnimationFrame(tick);

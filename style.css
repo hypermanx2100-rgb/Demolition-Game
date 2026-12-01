@@ -55,7 +55,15 @@ h1 { font-size: clamp(39px, 4.8vw, 72px); font-weight: 900; line-height: 1; lett
 #yard:focus-visible { outline-offset: -4px; }
 .field-hint { min-height: 49px; gap: 10px; padding: 10px 17px; border-top: 2px solid var(--ink); font-size: 14px; line-height: 1.3; font-weight: 550; }
 .field-hint .icon { width: 21px; height: 21px; color: var(--teal); }
-.countdown { position: absolute; inset: 0; pointer-events: none; display: grid; place-items: center; font: 900 clamp(50px, 8vw, 110px)/1 var(--display); color: #fff7df; text-shadow: -3px -3px 0 var(--ink), 3px -3px 0 var(--ink), -3px 3px 0 var(--ink), 3px 3px 0 var(--ink), 1px 7px 0 var(--ink); }
+.field-hint #inspect { margin-left:auto; min-height:44px; padding:6px 12px; }
+.token-name small { display:block; margin-top:3px; font:600 11px/1.1 var(--font); color:#425749; }
+.dials { display:flex; align-items:flex-end; gap:6px; border-top:1px solid var(--line); padding-top:7px; }
+.dials label { flex:1; min-width:0; font-size:11px; font-weight:700; }
+.dials select { display:block; width:100%; min-height:44px; margin-top:3px; background:#fffdf5; border:1px solid #829184; border-radius:4px; color:var(--ink); font:600 12px var(--font); }
+.dials button { font-size:12px; padding-inline:7px; }
+.dials button[aria-pressed="true"] { background:#dce8d7; }
+.mirrored .sweep .arrow-art { transform:rotate(-45deg); }
+.mirrored .pop .arrow-art { transform:rotate(135deg); }
 .bench { min-width: 0; }
 .panel { padding: clamp(15px, 1.65vw, 23px); }
 .panel-heading, .section-header, .dialog-heading, .total { justify-content: space-between; gap: 8px; }
@@ -70,8 +78,8 @@ h3 { font-size: 14px; font-weight: 750; }
 .socket-bank { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 .socket-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 88px; padding: 8px 2px; border: 1.5px solid #9caa98; border-bottom-width: 2px; border-radius: 6px; background: #f1f0e4; color: var(--ink); font-size: 14px; font-weight: 750; line-height: 1.05; }
 .token-medallion { width: 38px; height: 38px; display: grid; place-items: center; border: 1.75px solid var(--ink); border-radius: 50%; color: var(--ink); box-shadow: 0 2px 0 var(--ink); }
-.tuck { background: #f3bc50; }
-.sweep { background: #9ec8b6; }
+.tuck { background: #f3bc50; border-radius: 6px; }
+.sweep { background: #9ec8b6; border-radius: 4px 48% 4px 48%; }
 .pop { background: #f28e69; }
 .arrow-art { width: 24px; height: 24px; }
 .sweep .arrow-art { transform: rotate(45deg); }
@@ -182,6 +190,14 @@ dialog::backdrop { background: rgba(32,40,34,.58); }
   .field-hint { min-height: 30px; padding-block: 4px; }
   .panel { padding: 10px; }
   .panel-heading { padding-bottom: 4px; }
+  #prep-panel { display: grid; grid-template-columns: 1fr auto; }
+  #prep-panel > * { grid-column: 1 / -1; }
+  #prep-panel .panel-heading { grid-column: 1; border: 0; justify-content: flex-start; padding: 0; }
+  #prep-panel .panel-heading h2 { font-size: 20px; }
+  #prep-panel .section-header { grid-column: 2; }
+  #prep-panel .section-header h3 { display: none; }
+  #prep-panel .dials { padding-top: 3px; }
+  .field-hint:has(#inspect) { padding-block: 0; }
   .socket-card { min-height: 48px; }
   .prep-message { margin: 4px 0; }
   .prop-group { padding-top: 5px; }

@@ -123,7 +123,7 @@ test('The Tuck and Pop jobs replay their actual poses and produce reproducible, 
     assert.deepEqual(after.rubble.find(p=>p.id===deposit.id),deposit);
     assert.ok(after.events.some(e=>e.type==='bed' && e.id===deposit.id));
   }
-  assert.deepEqual(clean.bonuses.map(b => b.points), [300, 200, 100]);
+  assert.deepEqual(clean.bonuses.slice(0,3).map(b => b.points), [300, 200, 100]);
 
   assert.equal(clean.totalPieces,7);
   assert.equal(runs.pop.score.totalPieces,7);

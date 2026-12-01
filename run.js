@@ -130,6 +130,20 @@ function wentOutside(piece, motion) {
   });
 }
 
+function pileHeight(recording, frame) {
+  let height = frame.presentation.rubble?.length ? 8 : 0;
+  for (const slot of frame.order) {
+    const shape=recording.bodies[slot];
+    if (shape.kind==='prop') continue;
+    const [,y,angle,,,,wear]=frame.motions[slot];
+    const scale=shape.kind==='wafer' ? 1-.8*wear : 1;
+    for (const [dx,dy] of shape.face || shape.points) {
+      height=Math.max(height,WORLD.groundY-y-dx*Math.sin(angle)-dy*scale*Math.cos(angle));
+    }
+  }
+  return height;
+}
+
 function bonus(id, label, earned, value, reason) {
   return { id, label, earned, points: earned ? value : 0, reason };
 }
@@ -188,6 +202,9 @@ export function scoreRun(recording, { usedTokens, tokenLimit = 2 } = {}) {
     bonus('noSpill', 'No Spill', noSpill, 200, spill ? spillReason : down ? (tower ? 'Floor tiles stayed inside.' : 'Roof and walls stayed inside.') : 'Bring a piece down first.'),
     bonus('spare', 'Spare Token', spare, 100, spare ? `${tokenLimit - usedTokens} token saved.` : clean && noSpill ? 'All tokens used.' : 'Needs Clean Drop + No Spill.'),
   ];
+  const pilePercent=Math.round(100*pileHeight(recording,last)/Math.max(1,pileHeight(recording,first)));
+  const lowPile=clean && noSpill && pilePercent<=55;
+  bonuses.push(bonus('lowPile','Low Pile',lowPile,150,`${pilePercent}% of starting height. Aim for 55% or less on a clean, in-zone drop.`));
   const total = base + bonuses.reduce((sum, item) => sum + item.points, 0);
   const crushed=recording.bodies.filter((b,i)=>b.kind==='wafer' && !last.motions[i]).length;
   const summary = tower ? crushed+' wafer blocks crushed under the stack.' : spill ? (roofSpill ? 'The roof went visiting.' : 'A wall wandered off.') :

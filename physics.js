@@ -1,5 +1,5 @@
 import { box } from './shapes.js';
-import { TOWER, TOWER_SOCKETS, MATERIALS, floorSnaps, prepareSnaps, solveSnap, waferScale, windTower, loadedWafers, compactWafer } from './tower.js';
+import { TOWER, MATERIALS, floorSnaps, prepareSnaps, solveSnap, waferScale, windTower, loadedWafers, compactWafer } from './tower.js';
 import { fracture } from './fracture.js';
 
 // All distances are board units. Nothing in this toy simulation represents a physical scale.
@@ -8,9 +8,9 @@ export const WORLD = Object.freeze({
 });
 
 export const SOCKETS = Object.freeze([
-  { id: 'tuck', label: 'Tuck', x: 465, y: 354, dx: 0, dy: 1 },
-  { id: 'sweep', label: 'Sweep', x: 369, y: 401, dx: -0.72, dy: 0.70 },
-  { id: 'pop', label: 'Pop', x: 552, y: 254, dx: 0.72, dy: -0.70 }
+  { id:'tuck', label:'Tuck', x:473, y:432, dx:0, dy:1, tagX:473, tagY:374 },
+  { id:'sweep', label:'Sweep', x:413, y:432, dx:-.72, dy:.70, tagX:349, tagY:405 },
+  { id:'pop', label:'Pop', x:533, y:432, dx:.72, dy:-.70, tagX:597, tagY:405 },
 ]);
 
 export const PROPS = Object.freeze([
@@ -105,7 +105,11 @@ const tuckKicks = {
 export function createWorld(setup = {}, modules = TOWER) {
   const tower = setup.building === 'tower';
   const stackHeight = tower ? modules.reduce((h, b) => Math.max(h, WORLD.groundY - b.y + b.h / 2), 1) : 1;
-  const sources = (tower ? TOWER_SOCKETS : SOCKETS).filter(socket => setup.tokens?.includes(socket.id));
+  const beat = setup.rhythm === 'quick' ? .45 : setup.rhythm === 'late' ? .90 : 0;
+  const tokens = setup.tokens || [];
+  const echo = beat && tokens.length === 2 ? { id:tokens[1], at:beat } : null;
+  const opening = echo ? tokens.slice(0,1) : tokens;
+  const sources = SOCKETS.filter(socket => opening.includes(socket.id));
   const picked = new Set(sources.map(socket => socket.id));
   const bodies = [];
   for (const parent of prepBodies(setup,modules)) {
@@ -140,8 +144,13 @@ export function createWorld(setup = {}, modules = TOWER) {
       bodies.push(body);
     }
   }
+  // Dial settings are arcade modifiers applied to the whole cast.
+  for (const b of bodies) if (b.kind !== 'prop') {
+    if (setup.flipped) { b.vx *= -1; b.va *= -1; }
+    if (setup.jumbo) { b.vx *= 1.45; b.vy *= 1.45; b.va *= 1.3; }
+  }
   return {
-    tower, snaps:tower ? floorSnaps(bodies) : [], crushed: 0, loading:false, bodies, rubble:[], time: 0, settled: false, impacts: [], quiet: 0, slowTicks: 0, fineContacts: false,
+    echo, flipped:!!setup.flipped, opening:sources.map(s=>s.id), tower, snaps:tower ? floorSnaps(bodies) : [], crushed: 0, loading:false, bodies, rubble:[], time: 0, settled: false, impacts: [], quiet: 0, slowTicks: 0, fineContacts: false,
     scenery: [
       fixed(box('floor','ground',500,550,2600,170)),
       fixed(box('fence','fence',WORLD.fenceX,452,8,26)),
@@ -352,6 +361,19 @@ function substep(world,dt) {
 export function advance(world) {
   if (world.settled) return;
   world.impacts.length=0;
+  if (world.echo && world.time+1/60 >= world.echo.at-1e-9) {
+    const socket = SOCKETS.find(s=>s.id===world.echo.id);
+    const side = world.flipped ? -1 : 1;
+    // The encore changes the motion of the remaining toy pieces on one musical beat.
+    for (const b of world.bodies) if (b.kind !== 'prop') {
+      if (socket.id==='tuck') { b.vx*=.55; kick(b,0,118,0); }
+      if (socket.id==='sweep') kick(b,-115*side,-28,-1.3*side);
+      if (socket.id==='pop') kick(b,85*side,-155,1.7*side);
+    }
+    world.impacts.push({type:'beat', socket:socket.id, x:socket.x,y:socket.y,power:1});
+    world.echo=null;
+    world.quiet=0;
+  }
   world.loading=false;
   for (let i=0;i<3;i++) substep(world,1/180);
   world.time+=1/60;

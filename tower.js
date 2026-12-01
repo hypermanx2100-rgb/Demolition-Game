@@ -2,11 +2,6 @@ import { box } from './shapes.js';
 
 // A handcrafted tabletop skyline, assembled from the same two toy blocks.
 export const TOWER_ROWS = Object.freeze([3, 3, 3, 3, 3, 3, 2, 1]);
-export const TOWER_SOCKETS = Object.freeze([
-  {id:'tuck', label:'Tuck', x:473, y:109, dx:0, dy:1, tagX:605, tagY:108},
-  {id:'sweep', label:'Sweep', x:414, y:303, dx:-.72, dy:.70, tagX:291, tagY:287},
-  {id:'pop', label:'Pop', x:499, y:154, dx:.72, dy:-.70, tagX:656, tagY:174},
-]);
 export const MATERIALS = Object.freeze({
   tile: {weight:1, density:1.65},
   wafer: {weight:.32, density:.75, capacity:1.5},
