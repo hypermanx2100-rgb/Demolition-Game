@@ -1,7 +1,7 @@
 {
   "framework": null,
-  "buildCommand": "node build.mjs",
-  "installCommand": "",
+  "buildCommand": "node --test test/access.mjs && node build.mjs",
+  "installCommand": "npm install --ignore-scripts --no-audit --no-fund",
   "outputDirectory": "dist",
   "headers": [
     {
@@ -9,7 +9,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=0, must-revalidate"
+          "value": "private, no-store"
         }
       ]
     }

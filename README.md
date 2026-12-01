@@ -16,7 +16,7 @@ Open [Wafer Tower](http://localhost:8765/?yard=tower) or [the barn](http://local
 
 ## Phone play and hosting
 
-[Play Plunger Yard](https://demolition-game.vercel.app/) or [start with Wafer Tower](https://demolition-game.vercel.app/?yard=tower) in Safari. To put the game on the Home Screen, use Safari’s Share menu and choose **Add to Home Screen**. The app needs a connection when opening or refreshing it. The Vercel build copies the game assets into `dist` with `node build.mjs`.
+[Play Plunger Yard](https://demolition.hypermanx.com/) or [start with Wafer Tower](https://demolition.hypermanx.com/?yard=tower) in Safari. Sign in with the authorized Google account at the Cloudflare Access prompt. To put the game on the Home Screen, use Safari’s Share menu and choose **Add to Home Screen**. The app needs a connection when opening or refreshing it. Vercel validates the Cloudflare-signed application token for every game request using the project settings `CF_ACCESS_ISSUER`, `CF_ACCESS_AUDIENCE`, and `CF_ACCESS_EMAIL`. The Vercel build copies the game assets into `dist` with `node build.mjs`.
 
 ## Controls
 

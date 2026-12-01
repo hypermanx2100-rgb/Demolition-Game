@@ -1,0 +1,9 @@
+{
+  "name": "plunger-yard",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@vercel/functions": "3.10.4",
+    "jose": "6.2.19"
+  }
+}
