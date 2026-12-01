@@ -98,7 +98,16 @@ h3 { font-size: 14px; font-weight: 750; }
 .fire { margin-top: 20px; }
 .primary:disabled { opacity: .68; }
 .plunger-icon { width: 27px; height: 27px; --cutout: var(--hot); }
-.bench-foot { justify-content: flex-end; margin-top: 7px; }
+.bench-foot { justify-content: space-between; margin-top: 7px; }
+#boom-preview { display: block; width: 100%; aspect-ratio: 2.45; height: auto; border: 1px solid var(--line); border-radius: 6px; margin: 10px 0 15px; }
+.timing-control { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1px 12px; font-weight: 650; }
+.timing-control output, #timing-split { font-variant-numeric: tabular-nums; }
+.timing-control output { color: var(--teal); }
+.timing-control input { grid-column: 1 / -1; accent-color: var(--teal); width: 100%; min-height: 44px; margin: 0; }
+#timing-split { margin: 5px 0 15px; }
+.timing-actions { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 8px; }
+.timing-actions .secondary { padding-inline: 10px; white-space: nowrap; }
+.timing-actions .primary { min-height: 46px; }
 .bench-foot .text-tool { color: var(--soft-ink); padding-inline: 4px; }
 .panel-copy { color: var(--soft-ink); font-size: 15px; margin: 14px 0; }
 .result-actions { display: grid; gap: 9px; margin-top: 16px; }

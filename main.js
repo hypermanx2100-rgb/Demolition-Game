@@ -1,7 +1,7 @@
 import { WORLD, SOCKETS, PROPS, prepBodies as intactBodies, createWorld, advance } from './physics.js';
 import { renderScene, scenePoint } from './art.js';
 import { cloneSetup, createRecording, recordFrame, sampleRecording, scoreRun } from './run.js';
-import { labelBeat } from './burst.js';
+import { labelBeat, boomTiming, MAX_BOOM_MS } from './burst.js';
 import { createSound } from './sound.js';
 
 const find = (id) => document.getElementById(id);
@@ -47,6 +47,8 @@ let pose = null;
 let countdown = 0;
 let accumulator = 0;
 let playhead = 0;
+let displayTime = 0;
+let lastBeatTime = 0;
 let speed = 1;
 let tallyTime = 0;
 let shown = 0;
@@ -81,6 +83,7 @@ function setPhase(next) {
   find('results-panel').hidden = next !== 'results';
   find('replay-panel').hidden = next !== 'replay';
   find('inspect').hidden = next !== 'prep';
+  find('tune-boom').disabled = next!=='prep' && next!=='results';
   find('skip').hidden = next !== 'countdown';
 }
 
@@ -194,15 +197,23 @@ function liveFrame() {
   };
 }
 
+function recordedBeat(id,time) {
+  const socket=SOCKETS.find(s=>s.id===id);
+  const other=SOCKETS.find(s=>s.id!==id && preparation.tokens.includes(s.id));
+  const side=other ? Math.sign(socket.x-other.x) : 0;
+  return labelBeat({type:'beat',socket:id,x:socket.x,y:socket.y,time,power:1},preparation.jumbo,side);
+}
+
+function displayEnd() {
+  return Math.max(recording.duration,lastBeatTime+timing.durationMs/1000);
+}
+
 function launch() {
   if (phase !== 'countdown') return;
   world = createWorld(preparation);
-  const opening=world.opening.map(id=>SOCKETS.find(s=>s.id===id)).sort((a,b)=>a.x-b.x);
-  effects=opening.map((socket,index)=>{
-    const beat={type:'beat',socket:socket.id,x:socket.x,y:socket.y,time:0,power:1};
-    const side=opening.length===2 ? 2*index-1 : 0;
-    return labelBeat(beat,preparation.jumbo,side);
-  });
+  displayTime=0;
+  lastBeatTime=0;
+  effects=world.opening.map(id=>recordedBeat(id,0));
   accumulator = 0;
   playhead = 0;
   score = null;
@@ -220,14 +231,22 @@ function launch() {
 }
 
 function stepWorld() {
+  // A long test hold can outlast the fall. Keep displaying the last pose.
+  if (world.settled) {
+    displayTime+=STEP;
+    if (displayTime>=displayEnd()) finishRun();
+    return;
+  }
   advance(world);
+  displayTime=world.time;
   const t = world.time;
-  effects = effects.filter((event) => t - event.time < 1.15);
+  effects = effects.filter(event=>t-event.time < (event.type==='beat' ? MAX_BOOM_MS/1000 : 1.15));
   let peak = 0;
   for (const hit of world.impacts || []) {
     const event={...hit,time:t};
     if (hit.type==='beat') {
-      effects.push(labelBeat(event,false));
+      lastBeatTime=t;
+      effects.push(recordedBeat(hit.socket,t));
       sound.play('launch');
       find('run-message').textContent = 'Second beat! ' + socketName(hit.socket) + ' joined the tumble.';
     } else {
@@ -238,7 +257,7 @@ function stepWorld() {
   if (peak > 0) sound.play('impact', Math.min(1, peak));
   pose = liveFrame();
   recordFrame(recording, t, pose);
-  if (world.settled) finishRun();
+  if (world.settled && displayTime>=displayEnd()) finishRun();
 }
 
 function addLine(label, reason, amount, earned) {
@@ -337,7 +356,7 @@ function draw() {
   const editing = phase === 'prep' || phase === 'countdown';
   const frame = editing ? { bodies: prepBodies, events: [], zoom: 1, shake: 0 } : pose;
   if (!frame) return;
-  const time = editing ? 0 : phase === 'replay' ? playhead : world?.time || 0;
+  const time = editing ? 0 : phase === 'replay' ? playhead : displayTime;
   if (isTower() && (phase==='run'||phase==='replay')) {
     const hint=(phase==='replay'?'Replay · ':'')+(frame.crushed||0)+' wafer blocks crushed';
     if (find('stage-hint').textContent!==hint) find('stage-hint').textContent=hint;
@@ -346,7 +365,7 @@ function draw() {
     ...frame, sockets:sockets().map(s=>setup.flipped ? {...s,dx:-s.dx} : s),
     opened:setup.opened, closeUp:phase==='prep' && setup.closeUp, jumbo:setup.jumbo,
     fuse:phase==='countdown' ? 1-countdown/FUSE_TIME : 0,
-    placed: setup.tokens, phase, time, reducedMotion:reduced, shake: reduced ? 0 : frame.shake,
+    placed: setup.tokens, phase, time, boomTiming:timing, reducedMotion:reduced, shake: reduced ? 0 : frame.shake,
     selectedSocket: chosen, removing,
   });
 }
@@ -367,7 +386,8 @@ function tick(timestamp) {
     draw();
   } else if (phase === 'replay') {
     const previousTime = playhead;
-    playhead = Math.min(recording.duration, playhead + dt * speed);
+    const end=displayEnd();
+    playhead = Math.min(end, playhead + dt * speed);
     pose = sampleRecording(recording, playhead);
     // Replay audible impacts only as the playback clock crosses the saved hit.
     let peak = 0;
@@ -378,9 +398,9 @@ function tick(timestamp) {
     }
     if (peak) sound.play('impact', peak);
     const progress = find('replay-progress');
-    if (progress) progress.value = recording.duration ? playhead / recording.duration : 0;
+    if (progress) progress.value = playhead/end;
     draw();
-    if (playhead >= recording.duration) {
+    if (playhead >= end) {
       showScore(false);
       announce('Replay complete. ' + score.total + ' points.');
     }
@@ -389,6 +409,7 @@ function tick(timestamp) {
     const due = Math.min(score.bonuses.length, Math.floor(tallyTime / 0.52));
     if (due > shown) fillBonuses(due, true);
   }
+  if (previewStart!==null) drawBoomPreview(timestamp);
   requestAnimationFrame(tick);
 }
 
@@ -459,6 +480,75 @@ find('building').addEventListener('change',event=>{
   if (isTower()) url.searchParams.set('yard','tower'); else url.searchParams.delete('yard');
   history.replaceState(null,'',url);
 });
+
+const boomDialog=find('boom-dialog');
+const previewCanvas=find('boom-preview');
+let timing=boomTiming();
+try { timing=boomTiming(JSON.parse(localStorage.getItem('plunger-yard.boom-timing'))); } catch {}
+let previewStart=null;
+
+function syncBoomControls() {
+  const {durationMs,speed,animationMs,minDurationMs}=timing;
+  const duration=find('boom-duration'), rate=find('boom-speed');
+  const durationText=durationMs.toLocaleString('en-US')+' ms';
+  const rateText=speed+'×';
+  duration.min=minDurationMs;
+  duration.max=MAX_BOOM_MS;
+  duration.value=durationMs;
+  rate.value=speed;
+  find('duration-value').textContent=durationText;
+  find('rate-value').textContent=rateText;
+  duration.setAttribute('aria-valuetext',durationText);
+  rate.setAttribute('aria-valuetext',rateText+' normal speed');
+  const motion=Math.round(animationMs);
+  find('timing-split').textContent=motion+' ms animation + '+(durationMs-motion)+' ms hold';
+}
+
+function drawBoomPreview(now) {
+  if (!boomDialog.open) return;
+  const socket=sockets().find(s=>s.id===setup.tokens[0]) || SOCKETS[0];
+  const jumbo=setup.jumbo || !setup.tokens.length;
+  const time=previewStart===null ? 0 : Math.max(0,(now-previewStart)/1000);
+  if (time>=timing.durationMs/1000) previewStart=null;
+  const beat=labelBeat({type:'beat',socket:socket.id,x:socket.x,y:socket.y,time:0,power:1},jumbo);
+  renderScene(previewCanvas,{
+    phase:'prep',bodies:prepBodies,opened:[socket.id],placed:[socket.id],closeUp:true,
+    sockets:[setup.flipped ? {...socket,dx:-socket.dx} : socket],
+    events:previewStart===null ? [] : [beat],time,shake:0,reducedMotion:reduced,boomTiming:timing,
+  });
+}
+
+function applyBoomTiming(values) {
+  timing=boomTiming(values);
+  syncBoomControls();
+  writePref('boom-timing',JSON.stringify({speed:timing.speed,durationMs:timing.durationMs}));
+  previewStart=null;
+  drawBoomPreview(performance.now());
+}
+
+find('tune-boom').addEventListener('click',()=>{
+  syncBoomControls();
+  boomDialog.showModal();
+  drawBoomPreview(performance.now());
+});
+boomDialog.addEventListener('close',()=>{ previewStart=null; });
+for (const input of [find('boom-duration'),find('boom-speed')]) {
+  input.addEventListener('input',()=>applyBoomTiming({
+    durationMs:find('boom-duration').valueAsNumber,speed:find('boom-speed').valueAsNumber,
+  }));
+  input.addEventListener('change',()=>{ previewStart=performance.now(); });
+}
+find('timing-defaults').addEventListener('click',()=>{
+  applyBoomTiming();
+  previewStart=performance.now();
+});
+find('preview-boom').addEventListener('click',()=>{
+  sound.unlock();
+  sound.play(setup.jumbo || !setup.tokens.length ? 'jumbo' : 'launch');
+  previewStart=performance.now();
+  drawBoomPreview(previewStart);
+});
+new ResizeObserver(()=>drawBoomPreview(performance.now())).observe(previewCanvas);
 
 document.addEventListener('visibilitychange', () => { lastTick = null; });
 new ResizeObserver(draw).observe(canvas);

@@ -72,9 +72,11 @@ Open **Wafer Tower**, choose **Full reset**, then fit Small **Sweep** followed b
 
 ## Comic bursts and sound
 
-Each token beat carries its own half-second burst. The yellow star opens, red rays spread behind it, white puffs fly out, and the caption shakes into place. Stars and lightning close the burst. Tuck, Sweep and Pop show BAM!, ZAP! and POW! on the first beat. An echo shows BOOM! and Jumbo gets KA-BOOM! with a deeper note. Reduce shake steadies the lettering. Replay follows the recorded timing.
+The white cloud is centered on the fitted socket. By default each burst animates for 500 ms, holds its final frame for 500 ms, then disappears. The yellow star opens, red rays spread behind it, white puffs fly out, and the caption shakes into place. Stars and lightning close the burst. Tuck, Sweep and Pop show BAM!, ZAP! and POW! on the first beat. An echo shows BOOM! and Jumbo gets KA-BOOM! with a deeper note. Reduce shake steadies the lettering. Replay follows the recorded timing.
 
-[Watch the bursts with game audio](evidence/comic-booms.mp4)
+Open **Boom tuning** below the setup or score panel. **Total on screen** includes the animation and its hold. **Burst playback speed** adjusts the animation from 0.5× to 2×. The readout shows the resulting milliseconds for each part. **Preview boom** auditions the first fitted socket, or a Jumbo Tuck if the tray is empty. The browser remembers your timing. After a run, change the settings and hit **Replay** to compare the same drop. **Reset timing** restores 1,000 ms at 1×.
+
+[Phone timing controls](evidence/boom-tuning.png) · [Earlier game-audio demo](evidence/comic-booms.mp4)
 
 ## Verification
 

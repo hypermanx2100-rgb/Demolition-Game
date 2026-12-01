@@ -93,11 +93,25 @@
             <button type="button" data-action="again" class="secondary wide"><svg class="icon"><use href="#i-again"/></svg>Try again</button>
           </div>
         </section>
-        <div class="bench-foot"><button type="button" id="reset" data-action="reset" class="text-tool"><svg class="icon"><use href="#i-reset"/></svg>Full reset</button></div>
+        <div class="bench-foot"><button type="button" id="tune-boom" class="text-tool" aria-haspopup="dialog" aria-controls="boom-dialog">Boom tuning</button><button type="button" id="reset" data-action="reset" class="text-tool"><svg class="icon"><use href="#i-reset"/></svg>Full reset</button></div>
       </div>
     </div>
     <p id="status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
   </main>
+  <dialog id="boom-dialog" aria-labelledby="boom-heading">
+    <div class="dialog-heading"><h2 id="boom-heading">Boom tuning</h2><form method="dialog"><button class="close" aria-label="Close boom tuning">×</button></form></div>
+    <canvas id="boom-preview" width="640" height="260" role="img" aria-label="Burst preview centered on the fitted socket"></canvas>
+    <div class="timing-control">
+      <label for="boom-duration">Total on screen</label><output id="duration-value" for="boom-duration">1,000 ms</output>
+      <input id="boom-duration" type="range" min="500" max="2000" step="50" value="1000">
+    </div>
+    <div class="timing-control">
+      <label for="boom-speed">Burst playback speed</label><output id="rate-value" for="boom-speed">1×</output>
+      <input id="boom-speed" type="range" min="0.5" max="2" step="0.05" value="1">
+    </div>
+    <p id="timing-split" class="panel-copy">500 ms animation + 500 ms hold</p>
+    <div class="timing-actions"><button type="button" id="timing-defaults" class="secondary">Reset timing</button><button type="button" id="preview-boom" class="primary">Preview boom</button></div>
+  </dialog>
   <dialog id="help-dialog" aria-labelledby="help-heading">
     <div class="dialog-heading"><h2 id="help-heading">How to play</h2><form method="dialog"><button class="close" aria-label="Close help">×</button></form></div>
     <ol class="help-steps">

@@ -1,7 +1,7 @@
 // The artwork shares the simulation's world coordinates. All moving paint is
 // clipped to the body's shape before its recorded pose is applied.
 import { panelScale } from './fracture.js';
-import { drawBeatBurst } from './burst.js';
+import { drawBeatBursts } from './burst.js';
 import { waferScale } from './tower.js';
 import { WORLD, BARN } from './physics.js';
 
@@ -736,7 +736,6 @@ export function renderScene(canvas,scene) {
   screen.setTransform(width/box.width,0,0,height/box.height,0,0);
   screen.translate(tx,ty);screen.scale(scale,scale);
   screen.lineCap='round';screen.lineJoin='round';
-  for(const hit of scene.events || []) if(hit.type==='beat') drawBeatBurst(screen,hit,scene.time,scene.reducedMotion);
   paintGroundLabels(screen);
   if (scene.phase==='prep' || scene.phase==='countdown'){
     const installed=new Set(scene.placed || []);
@@ -745,6 +744,7 @@ export function renderScene(canvas,scene) {
       else if(scene.phase==='prep' || installed.has(s.id)) socketBadge(screen,s,installed.has(s.id),s.id===scene.selectedSocket,scene.removing,targets);
     }
   }
+  if (scene.phase!=='results') drawBeatBursts(screen,scene.events,scene.time,scene.reducedMotion,scene.boomTiming);
 }
 // Pointer on a tag lands on its attached socket just like tapping the arrow.
 export function scenePoint(canvas,clientX,clientY){

@@ -4,6 +4,20 @@ const gold = '#ffdc37';
 const clamp = value => Math.max(0, Math.min(1, value));
 const pop = value => 1 - (1 - clamp(value)) ** 3;
 
+export const BOOM_DEFAULTS=Object.freeze({durationMs:1000, speed:1});
+export const MAX_BOOM_MS=2000;
+const ANIMATION_MS=500;
+
+export function boomTiming(values) {
+  const rawSpeed=values?.speed, rawDuration=values?.durationMs;
+  const speed=Number.isFinite(rawSpeed) ? Math.max(.5,Math.min(2,Math.round(rawSpeed*20)/20)) : BOOM_DEFAULTS.speed;
+  const animationMs=ANIMATION_MS/speed;
+  const minDurationMs=50*Math.ceil(animationMs/50);
+  const requested=Number.isFinite(rawDuration) ? Math.round(rawDuration/50)*50 : BOOM_DEFAULTS.durationMs;
+  const durationMs=Math.max(minDurationMs,Math.min(MAX_BOOM_MS,requested));
+  return {durationMs,speed,animationMs,minDurationMs};
+}
+
 export function labelBeat(hit, jumbo, side = 0) {
   let word = { tuck:'BAM!', sweep:'ZAP!', pop:'POW!' }[hit.socket];
   if (hit.time > 0) word = 'BOOM!';
@@ -73,13 +87,13 @@ function puff(ctx,x,y,sx,sy) {
   ctx.restore();
 }
 
-function caption(ctx,word,t,reduced) {
+function caption(ctx,word,t,reduced,side) {
   const {path,width}=lettering(word);
   const enter=pop((t-.30)/.054);
   const kick=reduced ? 0 : 1-clamp((t-.30)/.16);
-  const size=Math.min(2.12,151/width)*(.68+.32*enter);
+  const size=Math.min(2.12,(side ? 94 : 151)/width)*(.68+.32*enter);
   ctx.save();
-  ctx.translate(2+4*kick*Math.sin(t*160),3+2.8*kick*Math.cos(t*136)+(1-enter)*9);
+  ctx.translate(side*12+4*kick*Math.sin(t*160),-3+2.8*kick*Math.cos(t*136)+(1-enter)*9);
   ctx.rotate(-.085+.046*kick*Math.sin(t*125));
   ctx.scale(size,size);
   ctx.transform(1,0,-.15,1,0,0);
@@ -92,16 +106,14 @@ function caption(ctx,word,t,reduced) {
   ctx.restore();
 }
 
-export function drawBeatBurst(ctx,hit,time,reduced=false) {
-  const t=time-hit.time;
-  if (t<0 || t>=.5) return;
-  const big=hit.word==='KA-BOOM!', dir=hit.side || (hit.socket==='sweep'?-1:1);
-  const drift=pop(t/.14);
-  const x=hit.x+dir*(hit.side?82:30)*drift;
-  const y=hit.y-(hit.side===1?56:74)*drift;
-  const width=big?1.26:1, size=hit.side ? .90 : 1;
-  ctx.save(); ctx.globalAlpha*=clamp((.5-t)/.052);
-  ctx.translate(x,y); ctx.scale(width*size,size); ctx.rotate(dir*-.045);
+function placeBurst(ctx,hit) {
+  const size=hit.side ? .77 : 1;
+  ctx.translate(hit.x,hit.y);
+  ctx.scale(size*(hit.word==='KA-BOOM!' ? 1.26 : 1),size);
+  ctx.rotate(hit.socket==='sweep' ? .045 : -.045);
+}
+
+function drawCloudAndSparks(ctx,t) {
   if (t>=.1) {
     const grow=.36+.64*pop((t-.1)/.09);
     flash(ctx,red,112*grow,64*grow,'#ed4a38');
@@ -116,9 +128,9 @@ export function drawBeatBurst(ctx,hit,time,reduced=false) {
       ctx.lineWidth=2.2; ctx.strokeStyle=ink; ctx.stroke();
       puff(ctx,px,py,s*swell,s*1.22*swell);
     }
-    puff(ctx,0,0,swell,swell);
+    // Center the lit face, which is drawn just above its ink shadow.
+    puff(ctx,0,3*swell,swell,swell);
   }
-  if (t>=.30) caption(ctx,hit.word,t,reduced);
   if (t>=.40) {
     const sweep=pop((t-.40)/.10);
     for (const [dx,dy,isBolt] of [[-1,.22,true],[.80,-.90,false],[.98,-.25,true]]) {
@@ -128,5 +140,25 @@ export function drawBeatBurst(ctx,hit,time,reduced=false) {
       ctx.restore();
     }
   }
-  ctx.restore();
+}
+
+export function drawBeatBursts(ctx,events,time,reduced=false,timing=BOOM_DEFAULTS) {
+  const captions=[];
+  for (const hit of events || []) {
+    if (hit.type!=='beat') continue;
+    const age=time-hit.time;
+    if (age<0 || age>=timing.durationMs/1000) continue;
+    // The last animation frame is held at full opacity until the display clock expires.
+    const t=Math.min(ANIMATION_MS/1000,age*timing.speed);
+    ctx.save(); placeBurst(ctx,hit);
+    drawCloudAndSparks(ctx,t);
+    ctx.restore();
+    if (t>=.30) captions.push({hit,t});
+  }
+  // Ink the captions last so a neighboring cloud cannot cover the lettering.
+  for (const {hit,t} of captions) {
+    ctx.save(); placeBurst(ctx,hit);
+    caption(ctx,hit.word,t,reduced,hit.side);
+    ctx.restore();
+  }
 }
