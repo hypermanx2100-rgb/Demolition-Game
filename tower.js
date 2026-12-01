@@ -88,10 +88,10 @@ export function windTower(body, tokens, height) {
 // Count toy weights only along currently touching, vertically stacked blocks.
 // A wafer needs contact above and below. An airborne wafer cannot crush itself.
 export function waferScale(wear=0) {
-  return 1 - .80*wear;
+  return 1 - .045*wear;
 }
 
-export function loadedWafers(bodies, contacts, dt, snaps=[]) {
+export function loadedWafers(bodies, contacts, dt, snaps=[], groundY=465) {
   // A clipped floor is one platform for the weight counter, even though its
   // tiles keep their own collision poses. Open clips form separate islands.
   const roots = new Map();
@@ -136,7 +136,11 @@ export function loadedWafers(bodies, contacts, dt, snaps=[]) {
     const excess=Math.max(0,group.above-MATERIALS.wafer.capacity);
     const impact=Math.max(0,group.landing-62);
     const prior=body.wear||0;
-    body.wear=Math.min(1,prior+dt*(excess*.70+impact*.16));
+    // Deep windows chip first where the pile supports the stack. A loose
+    // window can still break on a hard collision higher up.
+    const nearBed = body.bounds[3] > groundY-65;
+    const damageRate = excess*(nearBed ? 2.1 : .09) + impact*.22;
+    body.wear=Math.min(1,prior+dt*damageRate);
     body.y+=(waferScale(prior)-waferScale(body.wear))*body.h*Math.abs(Math.cos(body.a))*.5;
     if (body.wear>=1) broken.push(body);
     if (excess>.02 || impact>0) loading=true;
@@ -144,21 +148,29 @@ export function loadedWafers(bodies, contacts, dt, snaps=[]) {
   return {broken, loading};
 }
 
-export function compactWafer(parent, makeBody) {
+// Several angular fragments inherit the parent's velocity and turn, then
+// scatter from the contact. Each one has its own rigid body in the next tick.
+export function shatterTowerPiece(parent, makeBody) {
+  const slab = parent.kind==='tile';
   const result = [];
-  for (const sign of [-1,1]) {
-    const dx = sign*parent.w*.25, dy = parent.h*.015;
-    const c=Math.cos(parent.a), s=Math.sin(parent.a);
-    const ox=dx*c-dy*s, oy=dx*s+dy*c;
-    const w=parent.w*.48, h=parent.h*.19;
-    const shape=box(parent.id+(sign<0?'-a':'-b'),'crumb',parent.x+ox,parent.y+oy,w,h);
-    shape.points=[[-w*.5,-h*.25],[-w*.4,-h*.5],[w*.39,-h*.5],[w*.5,-h*.27],[w*.5,h*.31],[w*.37,h*.5],[-w*.37,h*.5],[-w*.5,h*.31]];
-    const child=makeBody({...shape,a:parent.a, floor:parent.floor, col:parent.col, sourceId:parent.id});
-    child.im=2*parent.im;
+  const pieces = slab ? [[-.32,-.04,.35,.63],[.30,-.07,.40,.78]]
+    : [[-.30,.12,.38,.41],[.28,.12,.36,.36],[.04,-.22,.45,.38]];
+  const c=Math.cos(parent.a), s=Math.sin(parent.a);
+  for (const [i, [px,py,pw,ph]] of pieces.entries()) {
+    const dx=px*parent.w, dy=py*parent.h, ox=dx*c-dy*s, oy=dx*s+dy*c;
+    const w=parent.w*pw, h=parent.h*ph;
+    const shape=box(parent.id+'-chip'+i,'crumb',parent.x+ox,parent.y+oy,w,h);
+    shape.points=i%2 ? [[-w*.49,-h*.18],[-w*.24,-h*.50],[w*.5,-h*.32],[w*.36,h*.45],[-w*.4,h*.5]]
+      : [[-w*.48,-h*.42],[w*.12,-h*.5],[w*.5,h*.04],[w*.25,h*.49],[-w*.5,h*.26]];
+    const child=makeBody({...shape,a:parent.a,floor:parent.floor,col:parent.col,sourceId:parent.id,
+      skin:slab?'slate':i===2?'glass':'brick',
+      keepLoose:slab && parent.col===0 && parent.floor%2===1 && i===1});
+    child.im=pieces.length*parent.im/(slab ? .5 : 1);
     child.ii=12*child.im/(w*w+h*h);
-    child.vx=parent.vx-parent.va*oy+sign*4*c;
-    child.vy=parent.vy+parent.va*ox+sign*4*s;
-    child.va=parent.va+sign*.16;
+    const scatter=(i===0?-1:i===1?1:(parent.col%2?1:-1))*(slab?34:48);
+    child.vx=parent.vx-parent.va*oy+scatter*c;
+    child.vy=parent.vy+parent.va*ox+scatter*s-24;
+    child.va=parent.va+scatter*.07;
     result.push(child);
   }
   return result;

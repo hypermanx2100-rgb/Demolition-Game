@@ -86,7 +86,7 @@ function setPhase(next) {
 function refreshPrep(message = 'Lift a panel to uncover its arrow socket.') {
   prepBodies = intactBodies(setup);
   find('building').value=setup.building;
-  find('objective').textContent=isTower() ? 'Pile eight floors into the drop zone. Striped wafers crush under weight.' : 'Bring down the barn inside the drop zone. Mind the neighbor’s fence.';
+  find('objective').textContent=isTower() ? 'Pile eight floors into the drop zone. Watch the lower windows break into rubble.' : 'Bring down the barn inside the drop zone. Mind the neighbor’s fence.';
   find('barn-scoring').hidden=isTower();
   find('tower-scoring').hidden=!isTower();
   find('run-heading').textContent=isTower() ? 'Tower drop' : 'Barn drop';
@@ -206,7 +206,7 @@ function launch() {
   pose = liveFrame();
   recording = createRecording(pose);
   setPhase('run');
-  find('stage-hint').textContent = isTower() ? 'Watch the striped wafers fold.' : 'Keep the roof inside the fence!';
+  find('stage-hint').textContent = isTower() ? 'Watch the lower floors crumble.' : 'Keep the roof inside the fence!';
   const moves = world.opening.map(socketName).join(' + ');
   find('run-message').textContent = world.echo
     ? moves + ' plays first. ' + socketName(world.echo.id) + ' is up next.'

@@ -1,5 +1,6 @@
 // The artwork shares the simulation's world coordinates. All moving paint is
 // clipped to the body's shape before its recorded pose is applied.
+import { panelScale } from './fracture.js';
 import { waferScale } from './tower.js';
 import { WORLD, BARN } from './physics.js';
 
@@ -410,9 +411,12 @@ function paintTowerPiece(ctx,b) {
   const l=-b.w/2, r=b.w/2, t=-b.h/2, d=b.h/2;
   const isTile=b.kind==='tile';
   if (b.kind==='crumb') {
-    path(ctx,b.points,'#c88845','#614c38',1.5);
-    line(ctx,[[l+3,0],[l+6,-2],[1,1],[r-3,-2]],'#f5d499',2);
-    line(ctx,[[l+3,d-2],[-2,d-3],[r-4,d-1]],'#81583c',1.4);
+    const slate=b.skin==='slate', glass=b.skin==='glass';
+    const top=slate?'#afc6bc':glass?'#a2cbb9':'#e8c487';
+    const side=slate?'#385963':glass?'#355c60':'#825441';
+    path(ctx,b.points,side,'#41473c',1.4);
+    path(ctx,b.points.map(([x,y])=>[x+1,y-2]),slate?'#69928f':glass?'#6a9e9b':'#bd8954',null);
+    line(ctx,b.points.slice(0,3).map(([x,y])=>[x+1,y-2]),top,1.8);
     return;
   }
   const depth=isTile?7:5;
@@ -432,11 +436,10 @@ function paintTowerPiece(ctx,b) {
     }
     return;
   }
-  // Accordion folds distinguish the crushable material even without color.
-  round(ctx,l,t,b.w,b.h,1.6,'#dfab66','#6b5840',1.5);
-  for(const sign of [-1,1]) {
-    const x=sign*(r-3);
-    line(ctx,[[x,t+2],[x-sign*3,t+7],[x,t+12],[x-sign*3,t+17],[x,d-2]],'#956943',1.8);
+  round(ctx,l,t,b.w,b.h,1.6,'#d7a76b','#6b5840',1.5);
+  for(const y of [t+10,t+20,d-5]) {
+    line(ctx,[[l+1,y],[l+6,y]],'#927153',1.6);
+    line(ctx,[[r-5,y+2],[r,y+2]],'#927153',1.6);
   }
   // Salvage-yard deco windows make the little modules read as a facade.
   const wx=l+7, wy=t+3, ww=b.w-14, wh=b.h-7;
@@ -462,6 +465,14 @@ function paintPiece(ctx,b){
     return;
   }
   if (b.parentId) {
+    const scale=panelScale(b.pitch);
+    // Expose the edge as the mural turns away from the camera. Both layers
+    // share the projected hull used by the contact solver.
+    if (b.pitch>.18) {
+      const edge=b.kind==='roof'?'#514644':'#644537';
+      path(ctx,b.points.map(([x,y])=>[x,y*scale+2*Math.sin(b.pitch)]),edge,edge,1.4);
+    }
+    ctx.scale(1,scale);
     paintFragment(ctx,b);
     ctx.restore();
     return;
@@ -534,6 +545,17 @@ function socketBadge(ctx,s,fitted,active,remove,targets){
 function rubblePile(ctx,p) {
   const seed = [...p.id].reduce((n,ch)=>Math.imul(n,31)+ch.charCodeAt(0)|0,23);
   const rng = noise(seed);
+  if (p.bedHeight) {
+    const x=p.bedX,h=p.bedHeight,y=floor;
+    path(ctx,[[x-18,y+1],[x-14,y-h*.87],[x+8,y-h],[x+18,y+1]],'#8b7964','#645c50',1);
+    const freckles=noise(Math.round(x*47));
+    for(let i=0;i<Math.ceil(h*.95);i++) {
+      const dx=freckles()*23-12, dy=freckles()*Math.max(1,h-4);
+      const tint=['#507775','#d3b085','#857266','#c4c8ac'][i%4];
+      rect(ctx,x+dx,y-2-dy,3+freckles()*5,2+freckles()*2,tint);
+    }
+    return;
+  }
   const wood = p.kind==='wall';
   const dark = wood?'#583c44':'#554841';
   const mid = wood?'#a84e43':'#ae7446';
@@ -580,11 +602,16 @@ function groundBurst(ctx,hit,t,front) {
 
 function effects(ctx,scene,front){
   // Event time and positions define all particles, including at half-speed.
+  const dustCells=new Set();
   for(const hit of scene.events || []){
     const t=scene.time-hit.time;
     if(t<0 || hit.power<=.07 || hit.type==='beat') continue;
-    if (hit.type==='ground' || hit.type==='bed') {
-      if(t<1.1) groundBurst(ctx,hit,t,front);
+    if (hit.type==='ground' || hit.type==='bed' || hit.type==='crush') {
+      const cell=Math.floor(hit.x/46)+','+Math.floor(hit.y/30)+','+Math.floor(hit.time*4);
+      if(t<1.1 && !dustCells.has(cell)) {
+        groundBurst(ctx,hit,t,front);
+        dustCells.add(cell);
+      }
       continue;
     }
     if(t>.64) continue;
@@ -722,7 +749,12 @@ export function renderScene(canvas,scene) {
     const alpha=(b.kind==='roof'?.12:.16)*Math.max(.15,1-h/480);
     ellipse(ctx,b.x+5,floor+4,Math.max(7,b.w*.45),Math.max(2.5,Math.min(6,b.w*.045)),'rgba(61,61,41,'+alpha+')');
   }
-  for(const p of scene.rubble || []) rubblePile(ctx,p);
+  const ridges=new Map();
+  for(const p of scene.rubble || []) {
+    if (p.bedHeight) ridges.set(p.bedX,p);
+    else rubblePile(ctx,p);
+  }
+  for(const p of ridges.values()) rubblePile(ctx,p);
   effects(ctx,scene,false);
   for(const b of bodies)paintPiece(ctx,b);
   effects(ctx,scene,true);

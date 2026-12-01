@@ -2,7 +2,7 @@
 
 ## Playable Prototype Demolition Game
 
-**Plunger Yard** is a side-on arcade physics game with two playable buildings. Select **Wafer Tower** for a vertical block collapse or **Little Red Barn** for a tumbling roof. Inspect the lower panels, lift a cover to reveal a toy socket, and fit up to two arrow tokens. Push the plunger and follow the spark to the first beat. The intact barn has seven sections. At launch, both doors split in two and the roof splits in three, giving eleven independently simulated barn pieces.
+**Plunger Yard** is a side-on arcade physics game with two playable buildings. Select **Wafer Tower** for a vertical block collapse or **Little Red Barn** for a tumbling roof. Inspect the lower panels, lift a cover to reveal a toy socket, and fit up to two arrow tokens. Push the plunger and follow the spark to the first beat. The intact barn has seven sections. At launch, the barn separates into eight siding pieces, five roof and gable pieces, and four frame members. Each sheet can tip away from the camera and land on its edge.
 
 ## Play on Windows
 
@@ -30,16 +30,18 @@ Open [Wafer Tower](http://localhost:8765/?yard=tower) or [the barn](http://local
 
 ## Play the eight-story tower
 
-The tower uses 21 durable blue floor tiles and 21 striped golden window blocks called wafers. Neighboring tiles clip together into floors. A wafer accumulates damage while it is squeezed between bodies. Its folds flatten, its glass cracks, and it breaks into two smaller collision bodies. The tiles keep falling and settle among the fragments.
+The tower uses 21 blue floor tiles and 21 golden window blocks. The windows hold their shape as cracks spread. A broken window releases three angular pieces. A floor tile that chips against the rubble leaves a deposit and two loose fragments. The pile gains a collision surface as it grows, so later pieces can bounce, slide or lodge on top.
+
+[Watch the tower crumble](evidence/tower-fragmentation.webm) · [Lower floors breaking](evidence/tower-fragmentation.png) · [Settled tower pile](evidence/tower-settled.png)
 
 Start with **Full reset**. Tap the named panel twice to lift it and fit a single Small token.
 
-| Token | What to watch | Floors down | Wafers crushed | Total |
+| Token | What to watch | Floors down | Low Pile | Total |
 | --- | --- | ---: | ---: | ---: |
-| Tuck | Follow the W on the crown. It drops almost straight down onto the layered pile. | 8 of 8 | 20 of 21 | **1,550** |
-| Pop | The crown tumbles to the far side of the neighbor’s fence. | 8 of 8 | 13 of 21 | **1,100** |
+| Tuck | Follow the W on the crown. The floors break underneath it and the crown drops into the rubble. | 8 of 8 | +150 | **1,550** |
+| Pop | The crown tumbles to the far side of the neighbor's fence. | 8 of 8 | 0 | **1,100** |
 
-For Tuck, eight floors earn 800 base points. Clean Drop adds 300, No Spill adds 200, Spare Token adds 100, and Low Pile adds 150 for a final pile 40% of its starting height. Pop earns the same base and Clean Drop. Its crown crosses the line. A floor counts once when at least half its original tile area descends past its drop threshold. The live wafer counter measures material breaks and awards no extra points.
+For Tuck, eight floors earn 800 base points. Clean Drop adds 300, No Spill adds 200, Spare Token adds 100, and Low Pile adds 150 for a clean, in-zone pile at or below 55% of the tower's starting height. Pop earns the same base and Clean Drop. Its crown crosses the line. A floor counts once when at least half its original tile area descends past its drop threshold. The live wafer counter measures material breaks and awards no extra points.
 
 Choose **Replay** and switch to half speed to follow an individual piece. **Try again** restores the prepared tower. Tap the fitted Tuck, then tap Pop twice to lift its panel and move the same token.
 
@@ -47,22 +49,24 @@ Earlier prototype footage: [Watch the vertical collapse](evidence/tower-drop.web
 
 ## Reproduce the two barn outcomes
 
-Use **Full reset**. Keep the default Small size. Tap the named panel twice and hit the plunger. Both runs leave one pip unused and finish above the Low Pile threshold.
+Use **Full reset**. Keep the default Small size. Tap the named panel twice and hit the plunger. Both runs leave one pip unused.
 
-| Fit this token | Sections down | Clean Drop | No Spill | Spare Token | Total |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Tuck ↓ | 7 of 7, 700 base | +300 | +200 | +100 | **1,300** |
-| Pop ↗ | 5 of 7, 500 base | +300 | 0 | 0 | **800** |
+| Token | Sections down | Clean Drop | No Spill | Spare Token | Low Pile | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Tuck | 7 of 7, 700 base | +300 | +200 | +100 | +150 | **1,450** |
+| Pop | 7 of 7, 700 base | +300 | 0 | 0 | 0 | **1,000** |
+
+[Watch the siding and gable land](evidence/barn-fragmentation.webm) · [Panels in flight](evidence/barn-fragmentation.png) · [Settled barn boards](evidence/barn-settled.png)
 
 To go from one run to the other, choose **Try again**, tap the fitted token, lift the other cover, tap the exposed socket, then hit the plunger. In the Pop run the roof turns over, crosses the neighbor’s fence, and comes to rest across it.
 
-A hard ground hit turns a split door panel into a low, permanent pile. Wafer chips can also bed into the ground when another piece presses down on them. The result reports how many deposits landed in the zone. Embedded sections retain their landing credit and earlier spills on the replay tape.
+Some thin siding strips splinter into the mat on contact. Other boards stay solid and support the next piece. Tower chips can lodge in the rubble when struck or pressed. The result reports how many deposits landed in the zone. Embedded sections retain their landing credit and earlier spills on the replay tape.
 
 Each of the seven original sections is worth 100 points. A split section counts once when at least half of its area has dropped or toppled near the ground. Clean Drop needs five of seven pieces down. No Spill requires at least one piece down and every roof and wall fragment inside the drop zone for the entire fall. Spare Token requires both awards and an unused token. The occasional Lucky Landing callout carries zero extra points.
 
 ## Try a two-beat combo
 
-Open **Wafer Tower**, choose **Full reset**, then fit Small **Sweep** followed by Small **Pop**. Choose **Late echo** and **Flip arrows**, then hit the plunger. Look for ZAP as the tower starts moving and POW when Pop joins in. The tested run scored 1,450 and finished at 27% of its starting height. Replay at half speed to watch the second move reach tiles already in motion.
+Open **Wafer Tower**, choose **Full reset**, then fit Small **Sweep** followed by Small **Pop**. Choose **Late echo** and **Flip arrows**, then hit the plunger. Look for ZAP as the tower starts moving and POW when Pop joins in. The tested combo earned 1,450 points with Low Pile. Replay at half speed to watch the second move reach tiles already in motion.
 
 [Watch the phone-size gameplay clip](evidence/fuse-chain.webm) · [Inspect the lower panels](evidence/inspect-panels.png) · [Follow the fuse](evidence/spark-fuse.png) · [The second beat](evidence/comic-echo.png)
 
@@ -88,8 +92,8 @@ Earlier prototype footage: [Desktop prep](evidence/desktop-prep.png) · [Clean d
 
 ## Implementation
 
-- `tower.js` defines the floor layout, toy materials, breakable clips and compaction rule. `buildTower(rows)` takes one tile count per story, bottom first. Contacts carry weight to supporting pieces, and impacts can add wear. A compressed wafer produces two smaller bodies with its combined mass and inherited motion.
-- `run.js` tracks which bodies exist on each frame, along with their poses, compaction and impact events. Slow motion uses the same recorded break frames.
+- `tower.js` defines the floor layout, toy materials, breakable clips and compaction rule. `buildTower(rows)` takes one tile count per story, bottom first. Contacts carry weight to supporting pieces, and impacts can add wear. A failing window produces three angular collision bodies with inherited motion. A floor tile can split at the growing rubble bed.
+- `run.js` tracks which bodies exist on each frame, along with panel pitch, material wear, rubble and impact events. Slow motion uses the same recorded break frames.
 - `fracture.js` defines the matching jagged seams, local artwork coordinates and convex contact outlines of the door and roof fragments. Damage starts only on launch. Scorch, holes and chipped paint travel with each fragment and replay at its recorded pose.
 - `physics.js` owns the fictional board, convex body geometry, contacts, friction, and fixed simulation steps. The opening move sets the toys in motion. An optional second move changes their velocities on a game beat. Gravity, contacts and friction drive the tumble between moves.
 - `art.js`, `sound.js`, and `main.js` draw the scene, synthesize optional audio, and connect touch, mouse, and keyboard controls. The materials, labels, and trim move with the bodies.

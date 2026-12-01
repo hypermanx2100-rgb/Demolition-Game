@@ -12,15 +12,17 @@ test('An unloaded wafer survives, while additional resting tiles can crush it un
   const noToken = {...setup,tokens:[]};
   for (const [rows,expected] of [[[1],false],[[1,1,1,1,1],true]]) {
     const world=createWorld(noToken,buildTower(rows));
-    let folded=false;
+    let cracked=false;
     while (!world.settled) {
       advance(world);
-      folded ||= world.bodies.some(b=>b.kind==='wafer' && b.wear>.05 && b.wear<1);
+      cracked ||= world.bodies.some(b=>b.kind==='wafer' && b.wear>.05 && b.wear<1);
     }
     assert.equal(world.crushed>0,expected);
-    assert.equal(folded,expected);
-    assert.equal(world.bodies.filter(b=>b.kind==='tile').length,rows.length);
-    assert.equal(world.bodies.filter(b=>b.kind==='crumb').length+world.rubble.length,2*world.crushed);
+    assert.equal(cracked,expected);
+    const slabCount=world.rubble.filter(p=>p.kind==='tile').length;
+    assert.equal(world.bodies.filter(b=>b.kind==='tile').length+slabCount,rows.length);
+    assert.equal(world.bodies.filter(b=>b.kind==='crumb').length+world.rubble.filter(p=>p.kind==='crumb').length,
+      3*world.crushed+2*slabCount);
   }
 });
 
@@ -48,7 +50,19 @@ test('Tuck compacts the tower in its footprint and replay restores every topolog
   assert.ok(crown.y-startY>140,'Roof dropped into the pile');
   assert.ok(Math.abs(crown.x-473)<100,'Roof landed near its starting column');
   assert.ok(tiles.every(b=>b.bounds[0]>=WORLD.zoneLeft-2 && b.bounds[2]<=WORLD.zoneRight+2));
-  assert.equal(world.bodies.filter(b=>b.kind==='crumb').length+world.rubble.length,world.crushed*2);
+  const slabs=world.rubble.filter(p=>p.kind==='tile');
+  assert.ok(slabs.length>=12, 'Most blue floor strips crumble at the bed');
+  const chips=world.bodies.filter(b=>b.kind==='crumb');
+  assert.ok(chips.length>0, 'A few loose fragments survive the landing');
+  assert.equal(chips.length+world.rubble.filter(p=>p.kind==='crumb').length,world.crushed*3+slabs.length*2);
+  const early=sampleRecording(recording,breaks[0]);
+  assert.equal(early.bodies.filter(b=>b.kind==='wafer' && b.floor>3).length,
+    intact.filter(b=>b.kind==='wafer' && b.floor>3).length);
+  assert.ok(early.events.some(e=>e.type==='crush' && e.y>WORLD.groundY-72));
+  for (const bed of world.rubbleBeds.values()) {
+    assert.ok(bed.h>=1 && bed.h<=20);
+    assert.ok(world.scenery.includes(bed));
+  }
   for (const step of observed) {
     assert.deepEqual(sampleRecording(recording,step.t).bodies.map(pose),step.poses);
   }

@@ -1,3 +1,5 @@
+import { panelScale } from './fracture.js';
+import { waferScale } from './tower.js';
 import { BARN, WORLD } from './physics.js';
 
 // The setup contains only game data. Each retry gets an independent working copy.
@@ -17,7 +19,7 @@ function snapshot(value) {
   return freezeTree(structuredClone(value));
 }
 
-const motionFields = ['x', 'y', 'a', 'vx', 'vy', 'va', 'wear'];
+const motionFields = ['x', 'y', 'a', 'vx', 'vy', 'va', 'wear', 'pitch'];
 
 function readMotion(body) {
   return Object.freeze(motionFields.map(field => body[field] ?? 0));
@@ -125,18 +127,19 @@ function wentOutside(piece, motion) {
   const sine = Math.sin(angle);
   // A tiny contact tolerance keeps a piece resting on a painted line in bounds.
   return (piece.face || piece.points).some(([px, py]) => {
-    const worldX = x + px * cosine - py * sine;
+    const scaleY=piece.parentId ? panelScale(motion[7]) : 1;
+    const worldX = x + px * cosine - py * scaleY * sine;
     return worldX < WORLD.zoneLeft - 2 || worldX > WORLD.zoneRight + 2;
   });
 }
 
 function pileHeight(recording, frame) {
-  let height = frame.presentation.rubble?.length ? 8 : 0;
+  let height = (frame.presentation.rubble || []).reduce((h,p)=>Math.max(h,p.bedHeight || 8),0);
   for (const slot of frame.order) {
     const shape=recording.bodies[slot];
     if (shape.kind==='prop') continue;
-    const [,y,angle,,,,wear]=frame.motions[slot];
-    const scale=shape.kind==='wafer' ? 1-.8*wear : 1;
+    const [,y,angle,,,,wear,pitch]=frame.motions[slot];
+    const scale=shape.kind==='wafer' ? waferScale(wear) : shape.parentId ? panelScale(pitch) : 1;
     for (const [dx,dy] of shape.face || shape.points) {
       height=Math.max(height,WORLD.groundY-y-dx*Math.sin(angle)-dy*scale*Math.cos(angle));
     }
@@ -167,6 +170,12 @@ export function scoreRun(recording, { usedTokens, tokenLimit = 2 } = {}) {
   const groups = new Map();
   recording.bodies.forEach((descriptor, index) => {
     const id = tower ? 'floor-'+descriptor.floor : descriptor.parentId || descriptor.id;
+    if (tower && descriptor.skin==='slate') {
+      const group=groups.get(id);
+      if (group) group.outside ||= frames.some(f=>f.motions[index] && wentOutside(descriptor,f.motions[index]))
+        || deposits.get(descriptor.id)?.inZone===false;
+      return;
+    }
     if (tower ? descriptor.kind!=='tile' : !pieces.has(id)) return;
     const group = groups.get(id) || { area: 0, downArea: 0, outside: false };
     const weight = descriptor.area || 1;

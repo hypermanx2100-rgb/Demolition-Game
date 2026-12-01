@@ -56,18 +56,46 @@ function centroid(hull) {
   return {x:cx/(3*crossSum), y:cy/(3*crossSum), area:crossSum/2};
 }
 
+// Split the painted face and its matching convex contact hull along the grain.
+function clipBoard(points, edge, side) {
+  const clipped = [];
+  for (let i=0; i<points.length; i++) {
+    const a=points[i], b=points[(i+1)%points.length];
+    const da=side*(a[0]-edge), db=side*(b[0]-edge);
+    if (da>=0) clipped.push(a);
+    if (da*db<0) clipped.push([edge,a[1]+(b[1]-a[1])*da/(da-db)]);
+  }
+  return clipped;
+}
+
+// Pitch turns the broad face away from the camera around its long edge.
+// A board always retains an edge thickness in its projected contact shape.
+export function panelScale(pitch=0) {
+  return .085 + .915*Math.cos(pitch);
+}
+
 export function fracture(parent) {
   const pattern = patterns.get(parent.id);
   if (!pattern) return [parent];
-  return pattern.map(({hull, face, cuts}, index) => {
-    const center = centroid(hull);
-    const local = vertices => vertices.map(([x,y]) => [x-center.x, y-center.y]);
-    const xs = hull.map(p => p[0]), ys = hull.map(p => p[1]);
-    return {
-      id: parent.id + '-' + (index+1), kind: parent.kind, parentId: parent.id, partIndex: index,
-      area: center.area, offsetX: center.x, offsetY: center.y, x:parent.x+center.x, y:parent.y+center.y,
-      a:0, w:Math.max(...xs)-Math.min(...xs), h:Math.max(...ys)-Math.min(...ys),
-      points:local(hull), face:local(face), cuts:cuts.map(local),
-    };
+  return pattern.flatMap((part, section) => {
+    const split = parent.kind==='wall' || section!==1;
+    const edge = parent.kind==='wall' ? (section ? 9 : -10) : section===0 ? -106 : 107;
+    const segments = split ? [-1,1].map(side => {
+      const hull=clipBoard(part.hull,edge,side), face=clipBoard(part.face,edge,side);
+      const seam=hull.filter(([x])=>Math.abs(x-edge)<.001);
+      return {hull,face,cuts:[...part.cuts,seam]};
+    }) : [part];
+    return segments.map(({hull,face,cuts},strip) => {
+      const center = centroid(hull);
+      const local = vertices => vertices.map(([x,y]) => [x-center.x, y-center.y]);
+      const xs = hull.map(p => p[0]), ys = hull.map(p => p[1]);
+      return {
+        id:parent.id+'-'+(section+1)+(split ? (strip ? 'b' : 'a') : ''),
+        kind:parent.kind, parentId:parent.id, section, strip, partIndex:2*section+strip,
+        area:center.area, offsetX:center.x, offsetY:center.y, x:parent.x+center.x, y:parent.y+center.y,
+        a:0, w:Math.max(...xs)-Math.min(...xs), h:Math.max(...ys)-Math.min(...ys),
+        points:local(hull), face:local(face), cuts:cuts.map(local),
+      };
+    });
   });
 }

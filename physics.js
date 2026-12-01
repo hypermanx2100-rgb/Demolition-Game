@@ -1,6 +1,6 @@
 import { box } from './shapes.js';
-import { TOWER, MATERIALS, floorSnaps, prepareSnaps, solveSnap, waferScale, windTower, loadedWafers, compactWafer } from './tower.js';
-import { fracture } from './fracture.js';
+import { TOWER, MATERIALS, floorSnaps, prepareSnaps, solveSnap, waferScale, windTower, loadedWafers, shatterTowerPiece } from './tower.js';
+import { fracture, panelScale } from './fracture.js';
 
 // All distances are board units. Nothing in this toy simulation represents a physical scale.
 export const WORLD = Object.freeze({
@@ -49,7 +49,7 @@ function fixed(shape) {
 function geometry(b) {
   const c = Math.cos(b.a), s = Math.sin(b.a);
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  const scaleY=b.kind==='wafer' ? waferScale(b.wear) : 1;
+  const scaleY=b.kind==='wafer' ? waferScale(b.wear) : b.parentId ? panelScale(b.pitch) : 1;
   b.points.forEach(([lx,localY], i) => {
     const ly=localY*scaleY;
     const x = b.x + lx*c - ly*s, y = b.y + lx*s + ly*c;
@@ -99,7 +99,7 @@ const tuckKicks = {
   'wall-right-1': [-57.3,-286.6,8.1], 'wall-right-2': [-25.2,-272.1,13.0],
   'roof-1': [167.8,-205.4,1.2], 'roof-2': [15.5,-225.6,-0.1], 'roof-3': [-136.4,-246.2,-1.4],
   'post-left': [-133,-166,-2.5], 'post-mid': [26,-148,-7], 'post-right': [127,-166,2.5],
-  beam: [-185,55,-5],
+  beam: [85,55,-1.5],
 };
 
 export function createWorld(setup = {}, modules = TOWER) {
@@ -133,13 +133,16 @@ export function createWorld(setup = {}, modules = TOWER) {
           Math.hypot(socket.x-body.x,socket.y-body.y) < Math.hypot(best.x-body.x,best.y-body.y) ? socket : best);
         body.mark = {socketId:nearest.id, x:nearest.x-body.x, y:nearest.y-body.y};
         const roof = body.kind === 'roof';
-        const sign = roof ? body.partIndex-1 : body.partIndex ? 1 : -1;
+        const sign = roof ? body.section-1 : body.section ? 1 : -1;
         const dx = roof ? sign*42 : sign*(parent.id === 'wall-left' ? 26 : -22);
         kick(body, original.vx - original.va*shape.offsetY*0.32 + dx,
           original.vy + original.va*shape.offsetX*0.32 + (roof ? -22 : sign*48),
-          original.va + sign*(roof ? 1.35 : 1.9));
+          original.va + sign*(roof ? 1.35 : 1.9) + (body.strip-.5)*.45);
+        body.pitch=0;
+        body.pitchRate=.38 + .19*((body.partIndex+(parent.id==='wall-left'?1:0))%4);
       }
-      if (picked.has('tuck') && tuckKicks[body.id]) kick(body, ...tuckKicks[body.id]);
+      const kickId=body.parentId ? body.parentId+'-'+(body.section+1) : body.id;
+      if (picked.has('tuck') && tuckKicks[kickId]) kick(body, ...tuckKicks[kickId]);
       geometry(body);
       bodies.push(body);
     }
@@ -151,7 +154,7 @@ export function createWorld(setup = {}, modules = TOWER) {
   }
   return {
     echo, flipped:!!setup.flipped, opening:sources.map(s=>s.id), tower, snaps:tower ? floorSnaps(bodies) : [], crushed: 0, loading:false, bodies, rubble:[], time: 0, settled: false, impacts: [], quiet: 0, slowTicks: 0, fineContacts: false,
-    scenery: [
+    rubbleBeds:new Map(), scenery: [
       fixed(box('floor','ground',500,550,2600,170)),
       fixed(box('fence','fence',WORLD.fenceX,452,8,26)),
       fixed(box('left-edge','edge',-70,300,120,900)),
@@ -250,10 +253,39 @@ function resolve(c) {
   }
 }
 
+// Consolidate tower rubble into shallow collision ridges. Later pieces can
+// glance off a ridge or come to rest on it, at the height drawn on the tape.
+function raiseRubbleBed(world,b) {
+  const cell=Math.floor(b.x/36), x=(cell+.5)*36;
+  let bed=world.rubbleBeds.get(cell);
+  if (!bed) {
+    bed=fixed(box('bed-'+cell,'scree',x,WORLD.groundY,36,1));
+    world.rubbleBeds.set(cell,bed);
+    world.scenery.push(bed);
+  }
+  const previous=bed.h;
+  bed.h=Math.min(20,previous+(b.kind==='tile'?3.8:1.3));
+  bed.y=WORLD.groundY-bed.h/2;
+  const half=bed.h/2;
+  bed.points=[[-18,half],[-14,-half*.75],[8,-half],[18,half]];
+  geometry(bed);
+  return {bedX:x,bedHeight:bed.h};
+}
+
 function substep(world,dt) {
   const bodies=world.bodies;
   for (const b of bodies) {
     b.vy+=690*dt;
+    if (b.parentId) {
+      // A supported edge lets gravity tip the sheet out of the picture plane.
+      // The live pitch changes both its silhouette and its contacts.
+      if (b.supported) {
+        b.pitchRate+=dt*(5.4+.015*Math.abs(b.vy));
+        b.va*=.985;
+      }
+      b.pitch=Math.min(Math.PI/2,b.pitch+b.pitchRate*dt);
+      b.supported=false;
+    }
     // Joined toy tiles have a grippy finish while resting on the stack.
     // Airborne pieces keep their free-flight motion.
     const restingOnStack=world.tower && b.onStack;
@@ -300,7 +332,9 @@ function substep(world,dt) {
       else if (c.ny<-.6) c.b.onStack=true;
     }
     const strongest=c.points.reduce((p,q)=>p.vn<q.vn?p:q);
-    const ground = c.b.kind === 'ground' && c.ny > .55;
+    if (c.ny>.55 && c.a.parentId) c.a.supported=true;
+    if (c.ny<-.55 && c.b.parentId) c.b.supported=true;
+    const ground = (c.b.kind === 'ground' || c.b.kind==='scree') && c.ny > .55;
     if (ground) {
       const b = c.a;
       // Split wood splinters on a hard landing. A smaller wafer chip can also
@@ -309,8 +343,9 @@ function substep(world,dt) {
       const splitWood = b.kind === 'wall' && b.parentId;
       if (chip && pressed.has(b)) b.pressTime = (b.pressTime || 0) + dt;
       else b.pressTime = 0;
-      if ((splitWood && strongest.vn < -75) ||
-          (chip && (strongest.vn < -52 || b.pressTime > .10))) {
+      if ((splitWood && b.strip===1 && b.pitch>1.35 && (strongest.vn < -27 || pressed.has(b))) ||
+          (b.kind==='tile' && !b.crown && (pressed.has(b) || strongest.vn < -50)) ||
+          (chip && !b.keepLoose && (strongest.vn < -37 || b.pressTime > .07))) {
         bedded.add(b);
       }
     }
@@ -330,24 +365,32 @@ function substep(world,dt) {
     a.x-=nx*amount*a.im; a.y-=ny*amount*a.im;
     b.x+=nx*amount*b.im; b.y+=ny*amount*b.im;
   }
+  // Evaluate weight on the same contact graph that was solved above, before
+  // severing clips or retiring pieces.
+  const fractureState=world.tower ? loadedWafers(bodies,contacts,dt,world.snaps,WORLD.groundY) : null;
   if (bedded.size) {
+    const scattered=[];
     for (const b of bedded) {
       geometry(b);
       const width = Math.min(84,Math.max(18,b.bounds[2]-b.bounds[0]));
-      const x = Math.max(b.bounds[0],Math.min(b.bounds[2],b.x));
+      const x=b.x;
       const inZone = b.bounds[0]>=WORLD.zoneLeft-2 && b.bounds[2]<=WORLD.zoneRight+2;
-      world.rubble.push({id:b.id,kind:b.kind,x,y:WORLD.groundY,width,inZone,pose:[b.x,b.y,b.a]});
-      world.impacts.push({type:'bed',id:b.id,x,y:WORLD.groundY,power:b.kind==='wall' ? .92 : .47});
+      const bed=world.tower ? raiseRubbleBed(world,b) : {};
+      const y=WORLD.groundY-(bed.bedHeight||0);
+      world.rubble.push({id:b.id,kind:b.kind,skin:b.skin,x,y,width,inZone,pose:[b.x,b.y,b.a],...bed});
+      world.impacts.push({type:'bed',id:b.id,x,y,power:b.kind==='crumb' ? .40 : .85});
+      if (b.kind==='tile') scattered.push(...shatterTowerPiece(b,rigid));
     }
-    world.bodies = bodies.filter(b=>!bedded.has(b));
+    world.bodies = bodies.filter(b=>!bedded.has(b)).concat(scattered);
+    if (scattered.length) world.snaps=world.snaps.filter(j=>!bedded.has(j.a) && !bedded.has(j.b));
     world.quiet = 0;
   }
   if (world.tower) {
-    const {broken,loading}=loadedWafers(bodies,contacts,dt,world.snaps);
+    const {broken,loading}=fractureState;
     world.loading ||= loading;
     if (broken.length) {
       const replacing=new Set(broken);
-      world.bodies=world.bodies.flatMap(b => replacing.has(b) ? compactWafer(b,rigid) : [b]);
+      world.bodies=world.bodies.flatMap(b => replacing.has(b) ? shatterTowerPiece(b,rigid) : [b]);
       for (const b of broken) {
         world.crushed++;
         world.impacts.push({type:'crush',id:b.id,x:b.x,y:b.y,power:.75});

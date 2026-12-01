@@ -3,7 +3,8 @@ import test from 'node:test';
 import { BARN, WORLD, advance, createWorld, prepBodies } from '../physics.js';
 import { cloneSetup, createRecording, recordFrame, sampleRecording, scoreRun } from '../run.js';
 
-const transform = ({ x, y, a, vx, vy, va }) => [x, y, a, vx, vy, va];
+import { panelScale } from '../fracture.js';
+const transform = ({ x, y, a, vx, vy, va, pitch=0 }) => [x, y, a, vx, vy, va, pitch];
 const prepare = token => ({ tokens: [token], cleared: ['crate', 'bale'] });
 
 function capture(world) {
@@ -21,7 +22,7 @@ function rememberLivePose(world) {
 
 function play(setup) {
   const world = createWorld(setup);
-  assert.equal(world.bodies.length, 11);
+  assert.equal(world.bodies.length, 17);
   assert.deepEqual(new Set(world.bodies.map(b => b.parentId || b.id)), new Set(BARN.map(b => b.id)));
   const recording = createRecording(capture(world));
   const observed = [rememberLivePose(world)];
@@ -47,7 +48,8 @@ test('Fractures appear on launch and carry independent poses from the intact mur
   assert.deepEqual(prepBodies(setup), BARN);
   const world = createWorld(setup);
   const broken = world.bodies.filter(b => b.parentId);
-  assert.deepEqual(broken.map(b => b.kind), ['wall','wall','wall','wall','roof','roof','roof']);
+  assert.equal(broken.filter(b=>b.kind==='wall').length,8);
+  assert.equal(broken.filter(b=>b.kind==='roof').length,5);
   const area = polygon => Math.abs(polygon.reduce((sum,[x,y],i) => {
     const [u,v] = polygon[(i+1)%polygon.length];
     return sum+x*v-y*u;
@@ -59,7 +61,7 @@ test('Fractures appear on launch and carry independent poses from the intact mur
     for (const b of parts) {
       assert.equal(b.x, parent.x+b.offsetX);
       assert.equal(b.y, parent.y+b.offsetY);
-      assert.ok(b.area > 0 && b.face.length > b.points.length);
+      assert.ok(b.area > 0 && b.face.length >= b.points.length);
     }
     assert.ok(new Set(parts.map(b => b.va)).size > 1);
   }
@@ -133,7 +135,9 @@ test('The Tuck and Pop jobs replay their actual poses and produce reproducible, 
   assert.equal(spill.spare, false);
   const tape = runs.pop.recording;
   const roofs = sampleRecording(tape, tape.duration).bodies.filter(b => b.kind === 'roof');
-  const roofXs = roofs.flatMap(roof => roof.face.map(([x,y]) => roof.x + x*Math.cos(roof.a) - y*Math.sin(roof.a)));
+  // The final gable and surviving panels rest edge-on, with recorded pitch.
+  for (const panel of last.bodies.filter(b=>b.parentId)) assert.ok(panelScale(panel.pitch)<.16);
+  const roofXs = roofs.flatMap(roof => roof.face.map(([x,y]) => roof.x + x*Math.cos(roof.a) - y*panelScale(roof.pitch)*Math.sin(roof.a)));
   assert.ok(Math.max(...roofXs) > WORLD.fenceX + 32, 'A visible portion of the settled roof must protrude past the fence');
   assert.ok(clean.total > spill.total);
   for (const {score} of Object.values(runs)) {
