@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f2e7">
+  <title>Playable Prototype Demolition Game · Plunger Yard</title>
+  <link rel="icon" href="./plunger-icon.png">
+  <link rel="apple-touch-icon" href="./plunger-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="Plunger Yard">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <svg class="icon-bank" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-plunger" viewBox="0 0 32 32"><path d="M8 4h16v5H8zM14 9h4v10h-4zM8 19h16l4 9H4z" fill="currentColor"/><path d="M8 25h16" fill="none" stroke="var(--cutout,currentColor)" stroke-width="1.5"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-shake" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 6 3 9l1.5 3L3 15l1.5 3M19.5 6 21 9l-1.5 3L21 15l-1.5 3"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.7 9.1a2.5 2.5 0 1 1 4.2 1.8c-1 .7-1.9 1.4-1.9 2.9"/><circle cx="12" cy="16.5" r=".7" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M8.5 13V6a1.8 1.8 0 1 1 3.6 0v5-1a1.6 1.6 0 0 1 3 0 1.6 1.6 0 0 1 2.9 1 1.6 1.6 0 0 1 2.8 1v2.5c0 3-1.6 5-3.1 6.1h-5.9l-6.4-6.7a1.5 1.5 0 0 1 2.2-2zM3.5 7H2M5 3.5 3.8 2.3"/></symbol>
+    <symbol id="i-crate" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="1"/><path d="M6.5 8h11v9h-11zM7 16.5 17 8.5"/></symbol>
+    <symbol id="i-bale" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="13" rx="4"/><path d="M7 7v11m9-11v11m-6-9h3m-3 4h3"/></symbol>
+    <symbol id="i-remove" viewBox="0 0 24 24"><path d="m5 13 8-9a2 2 0 0 1 2.7-.1l4.1 3.8a2 2 0 0 1 .1 2.8l-8.2 9H9L5 16a2 2 0 0 1 0-3zM8 10l7.4 6.6M12 20h8"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5 10a7.5 7.5 0 1 1 .8 6.2M5 5v5h5"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-again" viewBox="0 0 24 24"><path d="m10 6-6 6 6 6m-5-6h9a5 5 0 0 1 5 5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 32 32"><path d="M13 3h6v15h7L16 29 6 18h7z" fill="currentColor"/></symbol>
+  </svg>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="wordmark" aria-label="Plunger Yard">
+        <span class="brand-stamp"><svg aria-hidden="true" viewBox="0 0 32 32"><use href="#i-plunger"/></svg></span>
+        <span>Plunger<span class="brand-space"> </span>Yard</span>
+      </div>
+      <nav class="utilities" aria-label="Game preferences">
+        <button type="button" id="mute" data-action="mute" class="utility" aria-pressed="false" title="Toggle sound"><svg class="icon"><use href="#i-sound"/></svg><span id="mute-label">Sound on</span></button>
+        <button type="button" id="shake" data-action="shake" class="utility" aria-pressed="false" title="Toggle reduced shake"><svg class="icon"><use href="#i-shake"/></svg><span id="shake-label">Shake on</span></button>
+        <button type="button" data-action="help" id="help" class="utility" aria-haspopup="dialog" aria-controls="help-dialog" title="How to play"><svg class="icon"><use href="#i-help"/></svg><span>Help</span></button>
+      </nav>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="job-heading">
+      <div><h1><span class="building-title"><select id="building" aria-label="Choose building"><option value="barn">Little Red Barn</option><option value="tower">Wafer Tower</option></select><span aria-hidden="true">▾</span></span></h1><p id="objective">Bring down the barn inside the drop zone. Mind the neighbor’s fence.</p></div>
+      <span class="phase-badge" id="stage-phase">Setup</span>
+    </div>
+    <div class="play-layout">
+      <section class="yard-card" aria-label="Interactive yard">
+        <div id="stage" class="stage">
+          <canvas id="yard" width="1000" height="600" tabindex="0" aria-label="Building playfield. Use the setup bench buttons for the same socket and prop controls.">Use a browser with Canvas support to play Plunger Yard.</canvas>
+          <div id="countdown" class="countdown" hidden aria-live="off"></div>
+        </div>
+        <div class="field-hint"><svg class="icon"><use href="#i-pointer"/></svg><span id="stage-hint">Tap a marked socket to fit a token, or tap a prop to clear it.</span></div>
+      </section>
+      <div class="bench">
+        <section id="prep-panel" class="panel" aria-labelledby="prep-heading">
+          <div class="panel-heading"><h2 id="prep-heading">Setup bench</h2><span class="token-count" id="token-count">2 available</span></div>
+          <div class="section-header"><h3>Token sockets</h3><button type="button" data-action="remove" id="remove" class="text-tool" aria-pressed="false"><svg class="icon"><use href="#i-remove"/></svg>Remove</button></div>
+          <div class="socket-bank">
+            <button type="button" data-action="socket" data-socket="tuck" aria-pressed="false" class="socket-card"><span class="token-medallion tuck"><svg class="arrow-art" viewBox="0 0 32 32"><use href="#i-down"/></svg></span><span>Tuck</span></button>
+            <button type="button" data-action="socket" data-socket="sweep" aria-pressed="false" class="socket-card"><span class="token-medallion sweep"><svg class="arrow-art" viewBox="0 0 32 32"><use href="#i-down"/></svg></span><span>Sweep</span></button>
+            <button type="button" data-action="socket" data-socket="pop" aria-pressed="false" class="socket-card"><span class="token-medallion pop"><svg class="arrow-art" viewBox="0 0 32 32"><use href="#i-down"/></svg></span><span>Pop</span></button>
+          </div>
+          <p id="prep-message" class="prep-message">Tap an occupied socket to move its token.</p>
+          <div class="prop-group"><h3>Clear props</h3><div class="prop-buttons">
+            <button type="button" data-action="prop" data-prop="crate" class="secondary prop"><svg class="icon"><use href="#i-crate"/></svg>Crate</button>
+            <button type="button" data-action="prop" data-prop="bale" class="secondary prop"><svg class="icon"><use href="#i-bale"/></svg>Hay bale</button>
+          </div></div>
+          <button type="button" data-action="fire" id="fire" class="primary fire"><svg class="plunger-icon" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-plunger"/></svg><span>Hit the plunger</span></button>
+        </section>
+        <section id="run-panel" class="panel" aria-labelledby="run-heading" hidden>
+          <div class="panel-heading"><h2 id="run-heading">Barn drop</h2></div>
+          <p id="run-message" class="panel-copy">Countdown started.</p>
+          <button type="button" id="skip" data-action="skip" class="secondary wide">Skip countdown</button>
+        </section>
+        <section id="results-panel" class="panel" aria-labelledby="result-title" hidden>
+          <div class="panel-heading"><h2 id="result-title">Job complete</h2></div>
+          <p id="result-note" class="panel-copy"></p>
+          <div class="total"><span>Total points</span><strong id="score-total">0</strong></div>
+          <div class="result-actions">
+            <button type="button" id="replay" data-action="replay" class="primary"><svg class="icon"><use href="#i-replay"/></svg>Replay</button>
+            <button type="button" id="again" data-action="again" class="secondary wide"><svg class="icon"><use href="#i-again"/></svg>Try again</button>
+          </div>
+          <div id="score-lines" class="score-lines" aria-live="polite"></div>
+        </section>
+        <section id="replay-panel" class="panel" aria-labelledby="replay-heading" hidden>
+          <div class="panel-heading"><h2 id="replay-heading">Replay</h2></div>
+          <p class="panel-copy">Watch your recorded drop at full or half speed.</p>
+          <progress id="replay-progress" max="1" value="0" aria-label="Recorded replay progress"></progress>
+          <button type="button" id="speed" data-action="speed" class="secondary wide"><span id="speed-label">Speed 1×</span></button>
+          <div class="result-actions">
+            <button type="button" data-action="replay" class="primary"><svg class="icon"><use href="#i-replay"/></svg>Replay from start</button>
+            <button type="button" data-action="again" class="secondary wide"><svg class="icon"><use href="#i-again"/></svg>Try again</button>
+          </div>
+        </section>
+        <div class="bench-foot"><button type="button" id="reset" data-action="reset" class="text-tool"><svg class="icon"><use href="#i-reset"/></svg>Full reset</button></div>
+      </div>
+    </div>
+    <p id="status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+  </main>
+  <dialog id="help-dialog" aria-labelledby="help-heading">
+    <div class="dialog-heading"><h2 id="help-heading">How to play</h2><form method="dialog"><button class="close" aria-label="Close help">×</button></form></div>
+    <ol class="help-steps">
+      <li><strong>Prep the building.</strong> Tap a prop to clear it. Place up to two tokens in the marked sockets. Each arrow shows its direction. The setup bench buttons do the same things.</li>
+      <li><strong>Make an adjustment.</strong> Tap an occupied socket, then an empty one to move the token. Choose Remove, then tap a socket to take its token back.</li>
+      <li><strong>Hit the plunger.</strong> You can skip the countdown. Watch the pieces land and see how many stay inside the drop zone.</li>
+      <li><strong>Watch or rewind.</strong> Replay your drop at full or half speed. Try again returns to your last setup. Full reset starts this building fresh.</li>
+    </ol>
+    <p class="panel-copy">Watch for pixel dust at ground level. A hard landing can shatter a panel into permanent rubble. The result counts how many deposits landed inside the marked zone.</p>
+    <h3>Scoring</h3>
+    <p id="barn-scoring" class="panel-copy">The seven original sections are worth 100 points each. A split section counts once when at least half its area comes down. <strong>Clean Drop</strong> adds 300 for at least 5 of 7 sections down. <strong>No Spill</strong> adds 200 if at least one section falls and every roof and wall fragment stays inside the zone for the entire drop. Earn both with one token left for another 100 from <strong>Spare Token</strong>.</p>
+    <p id="tower-scoring" class="panel-copy" hidden>Gold window blocks fold under weight when tiles are stacked on top. A crushed block leaves two chips. Hard ground hits and pressure can wedge chips into the mat. A floor earns 100 points when at least half its blue tiles drop. Six of eight floors earn Clean Drop. Keep every blue tile in the zone for No Spill and earn both with an unused token for Spare Token.</p>
+    <form method="dialog"><button class="primary">Back to the yard</button></form>
+  </dialog>
+  <script>
+    const helpDialog = document.getElementById('help-dialog');
+    document.getElementById('help').addEventListener('click', () => helpDialog.showModal());
+    helpDialog.addEventListener('click', event => {
+      if (event.target === helpDialog) {
+        const box = helpDialog.getBoundingClientRect();
+        if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) helpDialog.close();
+      }
+    });
+  </script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

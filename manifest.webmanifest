@@ -1,0 +1,17 @@
+{
+  "name": "Plunger Yard — Demolition Game",
+  "short_name": "Plunger Yard",
+  "id": "/",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f2e7",
+  "theme_color": "#f7f2e7",
+  "icons": [
+    {
+      "src": "./plunger-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
