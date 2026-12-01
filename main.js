@@ -1,6 +1,7 @@
 import { WORLD, SOCKETS, PROPS, prepBodies as intactBodies, createWorld, advance } from './physics.js';
 import { renderScene, scenePoint } from './art.js';
 import { cloneSetup, createRecording, recordFrame, sampleRecording, scoreRun } from './run.js';
+import { labelBeat } from './burst.js';
 import { createSound } from './sound.js';
 
 const find = (id) => document.getElementById(id);
@@ -196,9 +197,11 @@ function liveFrame() {
 function launch() {
   if (phase !== 'countdown') return;
   world = createWorld(preparation);
-  effects = world.opening.map(id => {
-    const socket=SOCKETS.find(s=>s.id===id);
-    return {type:'beat',socket:id,x:socket.x,y:socket.y,time:0,power:1};
+  const opening=world.opening.map(id=>SOCKETS.find(s=>s.id===id)).sort((a,b)=>a.x-b.x);
+  effects=opening.map((socket,index)=>{
+    const beat={type:'beat',socket:socket.id,x:socket.x,y:socket.y,time:0,power:1};
+    const side=opening.length===2 ? 2*index-1 : 0;
+    return labelBeat(beat,preparation.jumbo,side);
   });
   accumulator = 0;
   playhead = 0;
@@ -212,7 +215,7 @@ function launch() {
     ? moves + ' plays first. ' + socketName(world.echo.id) + ' is up next.'
     : moves + ' fired. Watch where the pieces land.';
   announce(isTower() ? 'Tower launched.' : 'Barn launched.');
-  sound.play('launch');
+  sound.play(preparation.jumbo ? 'jumbo' : 'launch');
   draw();
 }
 
@@ -222,12 +225,15 @@ function stepWorld() {
   effects = effects.filter((event) => t - event.time < 1.15);
   let peak = 0;
   for (const hit of world.impacts || []) {
+    const event={...hit,time:t};
     if (hit.type==='beat') {
+      effects.push(labelBeat(event,false));
       sound.play('launch');
       find('run-message').textContent = 'Second beat! ' + socketName(hit.socket) + ' joined the tumble.';
+    } else {
+      if (hit.type==='crush' || hit.type==='bed' || effects.length < 30) effects.push(event);
+      peak=Math.max(peak,hit.power);
     }
-    if (hit.type==='beat' || hit.type==='crush' || hit.type==='bed' || effects.length < 30) effects.push({ ...hit, time:t });
-    peak = Math.max(peak, hit.power);
   }
   if (peak > 0) sound.play('impact', Math.min(1, peak));
   pose = liveFrame();
@@ -291,7 +297,7 @@ function replay() {
   pose = sampleRecording(recording, 0);
   find('stage-hint').textContent = 'Watching the recorded tumble';
   syncSpeed();
-  sound.play('launch');
+  sound.play(preparation.jumbo ? 'jumbo' : 'launch');
   announce('Replaying recorded body motion.');
   showStage();
   draw();
@@ -340,7 +346,7 @@ function draw() {
     ...frame, sockets:sockets().map(s=>setup.flipped ? {...s,dx:-s.dx} : s),
     opened:setup.opened, closeUp:phase==='prep' && setup.closeUp, jumbo:setup.jumbo,
     fuse:phase==='countdown' ? 1-countdown/FUSE_TIME : 0,
-    placed: setup.tokens, phase, time, shake: reduced ? 0 : frame.shake,
+    placed: setup.tokens, phase, time, reducedMotion:reduced, shake: reduced ? 0 : frame.shake,
     selectedSocket: chosen, removing,
   });
 }

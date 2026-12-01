@@ -1,6 +1,7 @@
 // The artwork shares the simulation's world coordinates. All moving paint is
 // clipped to the body's shape before its recorded pose is applied.
 import { panelScale } from './fracture.js';
+import { drawBeatBurst } from './burst.js';
 import { waferScale } from './tower.js';
 import { WORLD, BARN } from './physics.js';
 
@@ -684,39 +685,6 @@ function fuseTrail(ctx,scene) {
   rect(ctx,x-8,y-4,16,8,'#fc961f');rect(ctx,x-4,y-8,8,16,'#ffd746');rect(ctx,x-4,y-4,8,8,'#fff8cd');
 }
 
-const letters = {
- P:['11110','10001','11110','10000','10000'], O:['01110','10001','10001','10001','01110'],
- W:['10001','10001','10101','10101','01010'], Z:['11111','00010','00100','01000','11111'],
- A:['01110','10001','11111','10001','10001'], B:['11110','10001','11110','10001','11110'],
- M:['10001','11011','10101','10001','10001'], '!':['1','1','1','0','1'],
-};
-
-function beatBurst(ctx,hit,scene) {
-  const t=scene.time-hit.time;
-  if(t<0 || t>.65) return;
-  const text=hit.socket==='pop'?'POW!':hit.socket==='sweep'?'ZAP!':'BAM!';
-  const dir=hit.socket==='sweep'?-1:1;
-  const scale=(scene.jumbo?1.35:1)*Math.min(1,.42+8*t);
-  const fade=Math.min(1,(.65-t)/.18);
-  ctx.save();ctx.globalAlpha=fade;ctx.translate(hit.x,hit.y);
-  if(t<.28){
-    const radius=18+65*t;
-    ctx.beginPath();ctx.arc(0,0,radius,0,2*Math.PI);ctx.strokeStyle='#ffda50';ctx.lineWidth=4*(1-t/.3);ctx.stroke();
-  }
-  ctx.translate(dir*(25+15*t),-42-t*44);
-  ctx.rotate(dir*-.09);ctx.scale(scale,scale);
-  const points=[[-52,-6],[-68,-16],[-41,-18],[-47,-32],[-18,-22],[-7,-36],[4,-23],[28,-30],[23,-19],[54,-24],[43,-9],[65,-4],[47,4],[56,18],[27,14],[19,25],[4,15],[-14,24],[-17,14],[-46,19],[-39,7],[-65,8]];
-  ctx.save();ctx.translate(3,4);path(ctx,points,'#46343e');ctx.restore();
-  path(ctx,points,hit.socket==='sweep'?'#a7e1bd':'#ffcf45','#352f37',3);
-  const cell=3.5,start=-33;
-  for(let n=0;n<text.length;n++){
-    const rows=letters[text[n]];
-    for(let j=0;j<rows.length;j++)for(let i=0;i<rows[j].length;i++)if(rows[j][i]==='1'){
-      rect(ctx,start+n*6*cell+i*cell+(4-j)*.55,-11+j*cell,cell+.2,cell+.2,'#342b37');
-    }
-  }
-  ctx.restore();
-}
 export function renderScene(canvas,scene) {
   const box=canvas.getBoundingClientRect();
   if(!box.width || !box.height)return;
@@ -762,13 +730,13 @@ export function renderScene(canvas,scene) {
     if(scene.phase==='countdown') fuseTrail(ctx,scene);
     toyPlunger(ctx,scene.phase==='countdown');
   }
-  for(const hit of scene.events || []) if(hit.type==='beat') beatBurst(ctx,hit,scene);
   screen.setTransform(1,0,0,1,0,0);
   screen.imageSmoothingEnabled=false;
   screen.drawImage(pixelLayer,0,0,width,height);
   screen.setTransform(width/box.width,0,0,height/box.height,0,0);
   screen.translate(tx,ty);screen.scale(scale,scale);
   screen.lineCap='round';screen.lineJoin='round';
+  for(const hit of scene.events || []) if(hit.type==='beat') drawBeatBurst(screen,hit,scene.time,scene.reducedMotion);
   paintGroundLabels(screen);
   if (scene.phase==='prep' || scene.phase==='countdown'){
     const installed=new Set(scene.placed || []);

@@ -1,8 +1,51 @@
-// A small wood-and-spring sound palette. Call unlock() inside a player gesture.
+// Bake a repeatable boom once per audio context. The attack has a dry crack,
+// a low drum-like pressure pulse and a short midrange knock for small speakers.
+// Darker, scattered reflections trail off underneath the falling debris.
+function boomBuffer(context) {
+  const rate=context.sampleRate;
+  const duration=.97;
+  const buffer=context.createBuffer(1,Math.ceil(duration*rate),rate);
+  const samples=buffer.getChannelData(0);
+  const coefficient=hz=>1-Math.exp(-2*Math.PI*hz/rate);
+  const hiCut=coefficient(5400), midCut=coefficient(1050), lowCut=coefficient(185);
+  const lowNorm=Math.sqrt((2-lowCut)/lowCut);
+  let high=0,mid=0,low=0,phase=0,seed=0x537a110;
+  for (let i=0;i<samples.length;i++) {
+    const t=i/rate;
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const white=seed/2147483648-1;
+    high+=hiCut*(white-high);
+    mid+=midCut*(white-mid);
+    low+=lowCut*(white-low);
+    phase+=2*Math.PI*(49+109*Math.exp(-t*27))/rate;
+    const snap=1.48*(white-high)*Math.exp(-t*78);
+    const body=(Math.sin(phase)*.82+.24*Math.sin(2*phase+.4))*Math.exp(-t*12);
+    const knock=.30*Math.sin(phase*2.9)*Math.exp(-t*22);
+    const grit=2.30*(mid-low)*Math.exp(-t*15);
+    const rumble=low*lowNorm*.69*(1-Math.exp(-t*33))*Math.exp(-t*5.7);
+    samples[i]=Math.tanh((snap+body+knock+grit+rumble)*1.13)*Math.min(1,t/.0015);
+  }
+  // Work backwards so reflections always read the original crack and thump.
+  const reflections=[[.041,.18],[.089,.13],[.154,.075]].map(([gap,gain])=>[Math.round(gap*rate),gain]);
+  let peak=0;
+  for (let i=samples.length-1;i>=0;i--) {
+    for (const [delay,gain] of reflections) {
+      const j=i-delay;
+      if (j>=1) samples[i]+=(samples[j]+samples[j-1])*.5*gain;
+    }
+    samples[i]*=Math.min(1,(samples.length-1-i)/(.045*rate));
+    peak=Math.max(peak,Math.abs(samples[i]));
+  }
+  for (let i=0;i<samples.length;i++) samples[i]/=peak;
+  return buffer;
+}
+
+// Call unlock() inside a player gesture.
 export function createSound() {
   let context;
   let master;
   let pendingResume;
+  let boomSample, lastBoom;
   let muted = false;
   let voices = 0;
   let lastImpact = -Infinity;
@@ -24,6 +67,8 @@ export function createSound() {
           pendingResume = null;
         });
       }
+      // Prepare the sample during setup so the first burst can sound on its frame.
+      if (!muted && !boomSample) boomSample=boomBuffer(context);
       return pendingResume;
     } catch {
       // The game can run silently in a browser with audio disabled.
@@ -63,6 +108,29 @@ export function createSound() {
     oscillator.stop(start + duration + 0.005);
   }
 
+  function boom(now,jumbo) {
+    if (!boomSample) boomSample=boomBuffer(context);
+    if (lastBoom) {
+      // Retain a brief overlap between beats and on an immediate replay restart.
+      const gain=lastBoom.envelope.gain;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(gain.value,now);
+      gain.linearRampToValueAtTime(0,now+.035);
+      lastBoom.source.stop(now+.04);
+    }
+    const source=context.createBufferSource(), envelope=context.createGain();
+    source.buffer=boomSample;
+    source.playbackRate.value=jumbo ? .83 : 1;
+    envelope.gain.value=(jumbo ? .50 : .38)/level;
+    source.connect(envelope); envelope.connect(master);
+    lastBoom={source,envelope};
+    source.onended=()=>{
+      if (lastBoom?.source===source) lastBoom=null;
+      source.disconnect(); envelope.disconnect();
+    };
+    source.start(now);
+  }
+
   function play(cue, intensity = 1) {
     if (muted || !context || !master) return;
     if (context.state !== 'running') {
@@ -97,11 +165,8 @@ export function createSound() {
         note(now, 0.065, 740, 520, 0.17);
         break;
       case 'launch':
-        // Sharp wooden snap, rounded low thump and a short springy tail.
-        note(now, 0.065, 660, 115, 0.36, 'sawtooth');
-        note(now + 0.006, 0.31, 155, 46, 0.64, 'triangle');
-        note(now + 0.018, 0.16, 230, 82, 0.30);
-        note(now + 0.085, 0.19, 180, 420, 0.14, 'triangle');
+      case 'jumbo':
+        boom(now,cue==='jumbo');
         break;
       case 'impact': {
         if (strength <= 0.02 || now - lastImpact < 0.095) return;

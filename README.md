@@ -66,9 +66,15 @@ Each of the seven original sections is worth 100 points. A split section counts 
 
 ## Try a two-beat combo
 
-Open **Wafer Tower**, choose **Full reset**, then fit Small **Sweep** followed by Small **Pop**. Choose **Late echo** and **Flip arrows**, then hit the plunger. Look for ZAP as the tower starts moving and POW when Pop joins in. The tested combo earned 1,450 points with Low Pile. Replay at half speed to watch the second move reach tiles already in motion.
+Open **Wafer Tower**, choose **Full reset**, then fit Small **Sweep** followed by Small **Pop**. Choose **Late echo** and **Flip arrows**, then hit the plunger. Look for ZAP! as the tower starts moving and BOOM! when Pop joins in. The tested combo earned 1,450 points with Low Pile. Replay at half speed to watch the second move reach tiles already in motion.
 
 [Watch the phone-size gameplay clip](evidence/fuse-chain.webm) · [Inspect the lower panels](evidence/inspect-panels.png) · [Follow the fuse](evidence/spark-fuse.png) · [The second beat](evidence/comic-echo.png)
+
+## Comic bursts and sound
+
+Each token beat carries its own half-second burst. The yellow star opens, red rays spread behind it, white puffs fly out, and the caption shakes into place. Stars and lightning close the burst. Tuck, Sweep and Pop show BAM!, ZAP! and POW! on the first beat. An echo shows BOOM! and Jumbo gets KA-BOOM! with a deeper note. Reduce shake steadies the lettering. Replay follows the recorded timing.
+
+[Watch the bursts with game audio](evidence/comic-booms.mp4)
 
 ## Verification
 
