@@ -16,7 +16,7 @@ Open [Wafer Tower](http://localhost:8765/?yard=tower) or [the barn](http://local
 
 ## Phone play and hosting
 
-Open the production URL in Safari. To put the game on the Home Screen, use Safari’s Share menu and choose **Add to Home Screen**. The app needs a connection when opening or refreshing it. The Vercel build copies the game assets into `dist` with `node build.mjs`.
+[Play Plunger Yard](https://demolition-game.vercel.app/) or [start with Wafer Tower](https://demolition-game.vercel.app/?yard=tower) in Safari. To put the game on the Home Screen, use Safari’s Share menu and choose **Add to Home Screen**. The app needs a connection when opening or refreshing it. The Vercel build copies the game assets into `dist` with `node build.mjs`.
 
 ## Controls
 
