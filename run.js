@@ -219,14 +219,14 @@ export function scoreRun(recording, { usedTokens, tokenLimit = 2 } = {}) {
     const beats=new Map();
     for (const f of frames) {
       for (const hit of f.presentation.events || []) if (hit.type==='beat') beats.set(hit.socket,hit.time);
-      if (beats.size===3) break;
+      if (new Set(beats.values()).size>=3) break;
     }
     const count=new Set(beats.values()).size;
-    bonuses.push(bonus('encore','Three-beat Encore',clean && count===3,200,
-      `${count}/3 separate beats. Bring down four floors for the encore.`));
+    bonuses.push(bonus('encore','Three-beat Encore',clean && count>=3,200,
+      `${Math.min(3,count)}/3 separate beats. Bring down four floors for the encore.`));
   }
   const total = base + bonuses.reduce((sum, item) => sum + item.points, 0);
-  const crushed=recording.bodies.filter((b,i)=>b.kind==='wafer' && !last.motions[i]).length;
+  const crushed=last.presentation.crushed ?? recording.bodies.filter((b,i)=>b.kind==='wafer' && !last.motions[i]).length;
   const summary = arcade ? crushed+' arcade bays crumbled.' : tower ? crushed+' wafer blocks crushed under the stack.' : spill ? (roofSpill ? 'The roof went visiting.' : 'A wall wandered off.') :
     clean ? 'Right on the mat.' : 'That barn is hanging on.';
   return {

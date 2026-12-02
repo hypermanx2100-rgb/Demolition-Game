@@ -19,7 +19,7 @@ export function boomTiming(values) {
 }
 
 export function labelBeat(hit, jumbo, side = 0) {
-  let word = { tuck:'BAM!', sweep:'ZAP!', pop:'POW!' }[hit.socket];
+  let word = hit.word || { tuck:'BAM!', sweep:'ZAP!', pop:'POW!' }[hit.socket];
   if (hit.time > 0) word = 'BOOM!';
   if (jumbo) word = 'KA-BOOM!';
   return { ...hit, word, side };
@@ -107,7 +107,7 @@ function caption(ctx,word,t,reduced,side) {
 }
 
 function placeBurst(ctx,hit) {
-  const size=hit.side ? .77 : 1;
+  const size=hit.compact ? .39 : hit.side ? .77 : 1;
   ctx.translate(hit.x,hit.y);
   ctx.scale(size*(hit.word==='KA-BOOM!' ? 1.26 : 1),size);
   ctx.rotate(hit.socket==='sweep' ? .045 : -.045);

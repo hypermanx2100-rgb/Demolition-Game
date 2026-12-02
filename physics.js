@@ -1,3 +1,4 @@
+import { planBoard, pieceBand, pieceAccent } from './patchboard.js';
 import { box } from './shapes.js';
 import { TOWER, ARCADE, MATERIALS, floorSnaps, prepareSnaps, solveSnap, waferScale, windTower, loadedWafers, shatterTowerPiece } from './tower.js';
 import { fracture, panelScale } from './fracture.js';
@@ -107,28 +108,52 @@ const tuckKicks = {
   beam: [85,55,-1.5],
 };
 
+function playPatchMove(world,pulse) {
+  const angle=(pulse.dir-2)*Math.PI/4;
+  const split=new Set();
+  for (const b of world.bodies) {
+    if (b.kind==='prop' || pieceBand(b)!==pulse.band) continue;
+    const boost=pieceAccent(b)===pulse.accent ? 1.42 : 1;
+    const spin=(b.col ?? b.partIndex ?? 0)%2 ? 1 : -1;
+    if (pulse.type==='pop') kick(b,0,-(70+64*pulse.level)*boost,spin*.8*boost);
+    else if (pulse.type==='arrow') kick(b,Math.cos(angle)*170*boost,Math.sin(angle)*170*boost,spin*1.4);
+    else if (b.kind==='wafer') {
+      if (boost>1) kick(b,spin*68,-75,spin*1.8);
+      split.add(b);
+    }
+    else kick(b,spin*48*boost,-60,spin*3.2*boost);
+  }
+  if (split.size) {
+    world.bodies=world.bodies.flatMap(b=>split.has(b) ? shatterTowerPiece(b,rigid) : [b]);
+    world.crushed+=split.size;
+    for (const b of split) world.impacts.push({type:'crush',id:b.id,x:b.x,y:b.y,power:.7,materials:['glass']});
+  }
+}
+
 export function createWorld(setup = {}, modules = designFor(setup.building)) {
   const tower = setup.building === 'tower' || setup.building === 'arcade';
   const stackHeight = tower ? modules.reduce((h, b) => Math.max(h, WORLD.groundY - b.y + b.h / 2), 1) : 1;
   const beat = setup.rhythm === 'quick' ? .45 : setup.rhythm === 'late' ? .90 : 0;
-  const tokens = setup.tokens || [];
+  const patch=setup.layout==='board' && setup.board;
+  const sequence=patch ? planBoard(patch,setup.building) : [];
+  const tokens = patch ? [] : setup.tokens || [];
   const pendingBeats=beat ? tokens.slice(1).map((id,i)=>({id,at:(i+1)*beat})) : [];
   const echo=pendingBeats.shift() || null;
   const opening = echo ? tokens.slice(0,1) : tokens;
-  const sources = socketsFor(setup.building).filter(socket => opening.includes(socket.id));
+  const sources = patch ? sequence : socketsFor(setup.building).filter(socket => opening.includes(socket.id));
   const picked = new Set(sources.map(socket => socket.id));
   const bodies = [];
   for (const parent of prepBodies(setup,modules)) {
     if (tower) {
       const body = rigid(parent,MATERIALS[parent.kind]?.density ?? 1.3);
-      windTower(body, picked, (WORLD.groundY - body.y) / stackHeight);
+      if (!patch) windTower(body, picked, (WORLD.groundY - body.y) / stackHeight);
       geometry(body);
       bodies.push(body);
       continue;
     }
     const density = parent.kind === 'roof' ? 0.60 : parent.kind === 'prop' ? 1.3 : 1;
     const original = rigid(parent, density);
-    windUp(original, picked);
+    if (!patch) windUp(original, picked);
     const shapes = picked.size ? fracture(parent) : [parent];
     for (const shape of shapes) {
       const body = shape === parent ? original : rigid(shape, density);
@@ -155,11 +180,12 @@ export function createWorld(setup = {}, modules = designFor(setup.building)) {
   }
   // Dial settings are arcade modifiers applied to the whole cast.
   for (const b of bodies) if (b.kind !== 'prop') {
-    if (setup.flipped) { b.vx *= -1; b.va *= -1; }
-    if (setup.jumbo) { b.vx *= 1.45; b.vy *= 1.45; b.va *= 1.3; }
+    if (!patch && setup.flipped) { b.vx *= -1; b.va *= -1; }
+    if (!patch && setup.jumbo) { b.vx *= 1.45; b.vy *= 1.45; b.va *= 1.3; }
   }
-  return {
-    echo, pendingBeats, building:setup.building, flipped:!!setup.flipped, opening:sources.map(s=>s.id), tower, snaps:tower ? floorSnaps(bodies) : [], crushed: 0, loading:false, bodies, rubble:[], time: 0, settled: false, impacts: [], quiet: 0, slowTicks: 0, fineContacts: false,
+  const world={
+    patchQueue:sequence.filter(p=>p.at>0), waitingForPulse:!!patch && !sequence.some(p=>p.at===0),
+    echo, pendingBeats, building:setup.building, flipped:!!setup.flipped, opening:sources.filter(s=>!patch || s.at===0).map(s=>s.id), tower, snaps:tower ? floorSnaps(bodies) : [], crushed: 0, loading:false, bodies, rubble:[], time: 0, settled: false, impacts: [], quiet: 0, slowTicks: 0, fineContacts: false,
     rubbleBeds:new Map(), scenery: [
       fixed(box('floor','ground',500,550,2600,170)),
       fixed(box('fence','fence',WORLD.fenceX,452,8,26)),
@@ -167,6 +193,8 @@ export function createWorld(setup = {}, modules = designFor(setup.building)) {
       fixed(box('right-edge','edge',1070,300,120,900))
     ]
   };
+  for (const p of sequence) if (p.at===0) playPatchMove(world,p);
+  return world;
 }
 
 function interval(verts, nx, ny) {
@@ -424,6 +452,14 @@ function substep(world,dt) {
 export function advance(world) {
   if (world.settled) return;
   world.impacts.length=0;
+  while (world.patchQueue.length && world.patchQueue[0].at<=world.time+1/60+1e-9) {
+    const p=world.patchQueue.shift();
+    playPatchMove(world,p);
+    world.impacts.push({type:'beat',socket:p.id,x:p.x,y:p.y,power:1});
+    world.waitingForPulse=false;
+    world.quiet=0;
+  }
+  if (world.waitingForPulse && world.patchQueue.length) { world.time+=1/60; return; }
   if (world.echo && world.time+1/60 >= world.echo.at-1e-9) {
     const socket = socketsFor(world.building).find(s=>s.id===world.echo.id);
     const side = world.flipped ? -1 : 1;
@@ -468,7 +504,7 @@ export function advance(world) {
   }
   // A tall stack can keep transmitting small contacts long after the first drop.
   const recordingLimit = world.tower ? 30 : 15;
-  if ((world.time > 2 && world.quiet >= 32) || world.time > recordingLimit) {
+  if ((world.time > 2 && !world.patchQueue.length && world.quiet >= 32) || world.time > recordingLimit) {
     world.settled = true;
     for (const b of world.bodies) b.vx = b.vy = b.va = 0;
   }

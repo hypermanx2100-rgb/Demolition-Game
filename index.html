@@ -54,6 +54,32 @@
       <div class="bench">
         <section id="prep-panel" class="panel" aria-labelledby="prep-heading">
           <div class="panel-heading"><h2 id="prep-heading">Setup bench</h2><span class="token-count" id="token-count">2 available</span></div>
+          <label class="layout-choice">Setup mode<select id="layout-choice"><option value="board">Patchboard</option><option value="classic">Classic sockets</option></select></label>
+          <div id="patch-bench" hidden>
+            <div class="patch-head"><h3 id="piece-title">Next token</h3><span id="patch-symbol"></span></div>
+            <div class="patch-fields">
+              <label>Token<select id="patch-type"><option value="arrow">Arrow</option><option value="pop">Pop</option><option value="pixel">Pixel Split</option></select></label>
+              <label id="aim-field">Direction<select id="patch-dir"></select></label>
+              <label id="level-field" hidden>Pop level<select id="patch-level"><option>1</option><option>2</option><option>3</option></select></label>
+              <label>Lane<select id="patch-lane"><option value="lead">Lead</option><option value="echo">Echo</option></select></label>
+            </div>
+            <p class="patch-copy" id="patch-action-hint"></p>
+            <div class="snap-grid" id="snap-grid" role="group" aria-label="Snap points"></div>
+            <div class="patch-actions"><button type="button" id="new-token" class="text-tool">New token</button><button type="button" id="move-token" class="secondary">Move token</button><button type="button" id="erase-token" class="text-tool">Remove token</button></div>
+            <details id="patch-router"><summary>Signal box <span id="lane-count"></span></summary>
+              <div class="patch-fields">
+                <label>Box dock<select id="patch-dock"><option value="left">Left</option><option value="middle">Middle</option><option value="right">Right</option></select></label>
+                <label>Each lane<select id="patch-pattern"><option value="chord">Together</option><option value="roll">Ripple</option></select></label>
+                <label>Echo gap<select id="patch-gap"><option value="0.5">0.50 s</option><option value="0.75">0.75 s</option><option value="1">1.00 s</option></select></label>
+              </div>
+              <p id="play-order" class="route-readout"></p>
+              <div class="patch-actions" id="order-tools" hidden><button id="earlier" type="button" class="secondary">Play earlier</button><button id="later" type="button" class="secondary">Play later</button></div>
+              <p class="patch-copy">Tap pegs in route order. Tap again to lift a peg. The × peg mutes Echo.</p>
+              <div class="pin-bank" id="pin-bank" role="group" aria-label="Route pegs"></div>
+              <p id="patch-route" class="route-readout"></p>
+            </details>
+          </div>
+          <div id="classic-bench">
           <div class="section-header"><h3>Facade panels</h3><button type="button" data-action="remove" id="remove" class="text-tool" aria-pressed="false"><svg class="icon"><use href="#i-remove"/></svg>Remove</button></div>
           <div class="socket-bank">
             <button type="button" data-action="socket" data-socket="tuck" aria-pressed="false" class="socket-card"><span class="token-medallion tuck"><svg class="arrow-art" viewBox="0 0 32 32"><use href="#i-down"/></svg></span><span class="token-name">Tuck<small>Lift panel</small></span></button>
@@ -66,6 +92,8 @@
             <label>Rhythm<select id="rhythm"><option value="duet">Together</option><option value="quick" selected>Quick echo</option><option value="late">Late echo</option></select></label>
             <button type="button" id="flip" data-action="flip" class="secondary" aria-pressed="false">Flip arrows</button>
           </div>
+          </div>
+          <p id="patch-feedback" class="prep-message" hidden></p>
           <button type="button" data-action="fire" id="fire" class="primary fire"><svg class="plunger-icon" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-plunger"/></svg><span>Hit the plunger</span></button>
         </section>
         <section id="run-panel" class="panel" aria-labelledby="run-heading" hidden>
@@ -124,6 +152,7 @@
     <h3>Scoring</h3>
     <p class="panel-copy">Low Pile adds 150 when a clean, in-zone pile finishes at 55% of the original height or less.</p>
     <p id="barn-scoring" class="panel-copy">The seven original sections are worth 100 points each. A split section counts once when at least half its area comes down. <strong>Clean Drop</strong> adds 300 for at least 5 of 7 sections down. <strong>No Spill</strong> adds 200 if at least one section falls and every roof and wall fragment stays inside the zone for the entire drop. Earn both with one token left for another 100 from <strong>Spare Token</strong>.</p>
+    <p class="panel-copy" id="patch-help" hidden>In Patchboard mode, shapes link sockets to toy pieces throughout the yard. Choose a tool and tap a point to fit it. Select a fitted token to edit or move it. Open Signal box to choose a dock, route pegs and the rhythm of the Lead and Echo lanes.</p>
     <p id="arcade-scoring" class="panel-copy" hidden>Each fallen floor earns 100 points. Bring down four of the five floors for Clean Drop. Play Tuck, Sweep and Pop on three separate beats in any order and earn Clean Drop to collect the 200-point Encore.</p>
     <p id="tower-scoring" class="panel-copy" hidden>Gold window blocks crack and break into three shards. Falling floor tiles can chip into the rubble bed. Loose pieces roll, bounce and land on the growing pile. A floor earns 100 points when at least half its blue tiles drop. Six of eight floors earn Clean Drop. Keep every blue tile in the zone for No Spill and earn both with an unused token for Spare Token.</p>
     <form method="dialog"><button class="primary">Back to the yard</button></form>

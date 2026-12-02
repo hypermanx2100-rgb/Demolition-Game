@@ -2,7 +2,7 @@
 
 ## Playable Prototype Demolition Game
 
-**Plunger Yard** is a side-on arcade physics game with three playable buildings. Choose **Switchback Arcade** for a wide five-floor marquee, **Wafer Tower** for a vertical block collapse or **Little Red Barn** for a tumbling roof. Inspect the lower panels, lift a cover to reveal a toy socket, and fit the arrow tokens in playing order. Push the plunger and follow the spark to the first beat. The intact barn has seven sections. At launch, the barn separates into eight siding pieces, five roof and gable pieces, and four frame members. Each sheet can tip away from the camera and land on its edge.
+**Plunger Yard** is a side-on arcade physics game with three playable buildings. Choose **Switchback Arcade** for a wide five-floor marquee, **Wafer Tower** for a vertical block collapse or **Little Red Barn** for a tumbling roof. The tower opens in Patchboard mode. The barn and arcade open with Classic sockets. The setup bench lets you switch modes on any building. Push the plunger and follow the spark to the first beat. The intact barn has seven sections. At launch, the barn separates into eight siding pieces, five roof and gable pieces, and four frame members. Each sheet can tip away from the camera and land on its edge.
 
 ## Play on Windows
 
@@ -18,7 +18,17 @@ Open [Wafer Tower](http://localhost:8765/?yard=tower) or [the barn](http://local
 
 [Play Plunger Yard](https://demolition.hypermanx.com/) or [start with Wafer Tower](https://demolition.hypermanx.com/?yard=tower) in Safari. Sign in with the authorized Google account at the Cloudflare Access prompt. To put the game on the Home Screen, use Safari’s Share menu and choose **Add to Home Screen**. The app needs a connection when opening or refreshing it. Vercel validates the Cloudflare-signed application token for every game request using the project settings `CF_ACCESS_ISSUER`, `CF_ACCESS_AUDIENCE`, and `CF_ACCESS_EMAIL`. The Vercel build copies the game assets into `dist` with `node build.mjs`.
 
-## Controls
+## Patchboard controls
+
+Tap the tower or its matching 12-button grid to fit a token. Tap a fitted token to edit it, **Move token** to relocate it, or **New token** to choose settings for the next one. **Zoom in** enlarges the socket grid. The tower has six tokens, the arcade five, and the barn three.
+
+An **Arrow** pushes pieces bearing the socket’s symbol in one of eight directions. Each piece also carries a letter. When the socket letter matches, the piece gets an extra arcade kick. **Pop** bounces matching pieces at level 1, 2 or 3. **Pixel Split** scatters matching window blocks into chips in the stacked yards and spins matching pieces in the barn.
+
+Open **Signal box** to choose a dock and tap numbered pegs in the order the spark should visit them. Each dock marks one peg with ×. A route that touches it mutes Echo. Assign each fitted token to Lead or Echo. **Together** plays a lane as a chord. **Ripple** starts in fitting order. Select a fitted token and use **Play earlier** or **Play later** to change that order. Echo follows the end of Lead by the selected gap. Try Again restores the fitted tokens, settings, box and route.
+
+[Play the tower](https://demolition.hypermanx.com/?yard=tower) · [Watch a routed run](evidence/patchboard-run.mp4) · [Portrait phone layout](evidence/patchboard-portrait.png) · [Zoomed placement](evidence/patchboard-inspect.png)
+
+## Classic socket controls
 
 - Use the building title dropdown to switch yards. Each yard remembers its current setup while the page stays open.
 - Choose **Inspect** for a close-up. Tap a cover to lift it, then tap the exposed arrow to fit its token. The three bench buttons do the same thing. **Wide view** shows the whole building again.
@@ -42,7 +52,7 @@ The tower uses 21 blue floor tiles and 21 golden window blocks. The windows hold
 
 [Watch the tower crumble](evidence/tower-fragmentation.webm) · [Lower floors breaking](evidence/tower-fragmentation.png) · [Settled tower pile](evidence/tower-settled.png)
 
-Start with **Full reset**. Tap the named panel twice to lift it and fit a single Small token.
+Select **Classic sockets** and choose **Full reset**. Tap the named panel twice to lift it and fit a single Small token.
 
 | Token | What to watch | Floors down | Low Pile | Total |
 | --- | --- | ---: | ---: | ---: |

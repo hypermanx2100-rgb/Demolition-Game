@@ -3,6 +3,8 @@ import { renderScene, scenePoint } from './art.js';
 import { cloneSetup, createRecording, recordFrame, sampleRecording, scoreRun } from './run.js';
 import { labelBeat, boomTiming, MAX_BOOM_MS } from './burst.js';
 import { contactCues } from './foley.js';
+import { createBench } from './bench.js';
+import { boardLimit, boardSockets, freshBoard, planBoard, TOOLS, inletPath, tracePath, pinPoint } from './patchboard.js';
 import { createSound } from './sound.js';
 
 const find = (id) => document.getElementById(id);
@@ -14,14 +16,16 @@ const yards={
   tower:{pips:2,drop:'Tower drop',objective:'Pile eight floors into the drop zone. Watch the lower windows break into rubble.'},
   arcade:{pips:3,drop:'Arcade drop',objective:'Bring down four floors. Play three separate beats for the Encore.'},
 };
-const capacity=s=>yards[s.building].pips;
+const patched=s=>s.layout==='board';
+const capacity=s=>patched(s)?boardLimit(s.building):yards[s.building].pips;
+const fitted=s=>patched(s)?s.board.pieces.map(p=>p.id):s.tokens;
 const STEP = 1 / 60;
 const FUSE_TIME = 1.8;
 const freshSetup = (building='barn') => ({
-  building,tokens:[],cleared:PROPS.map(p=>p.id),opened:[],closeUp:false,
+  building,layout:building==='tower'?'board':'classic',board:freshBoard(),tokens:[],cleared:PROPS.map(p=>p.id),opened:[],closeUp:false,
   jumbo:false,flipped:false,rhythm:'quick',
 });
-const usedPips = s => s.tokens.length * (s.jumbo ? capacity(s) : 1);
+const usedPips = s => patched(s) ? s.board.pieces.length : s.tokens.length * (s.jumbo ? capacity(s) : 1);
 const yardParam=new URL(location.href).searchParams.get('yard');
 const initialBuilding = Object.hasOwn(yards,yardParam) ? yardParam : 'barn';
 const benches = new Map();
@@ -43,6 +47,7 @@ const writePref = (key, value) => {
 let phase = 'prep';
 let setup = freshSetup(initialBuilding);
 let preparation = null;
+let prepEditor=null;
 let chosen = null;
 let removing = false;
 let world = null;
@@ -65,7 +70,9 @@ let reduced = readPref('reduced', matchMedia('(prefers-reduced-motion: reduce)')
 let contactCursor=0;
 const contactClock=new Map();
 const isStack = () => setup.building!=='barn';
-const sockets = () => socketsFor(setup.building);
+const sockets = () => patched(setup)?boardSockets(setup.building):socketsFor(setup.building);
+const bench=createBench(()=>setup,message=>refreshPrep(message),cue=>{sound.unlock();sound.play(cue);});
+let sequence=[];
 const socketName = (id) => sockets().find((socket) => socket.id === id)?.label || id;
 
 function announce(message) {
@@ -97,7 +104,18 @@ function setPhase(next) {
   find('skip').hidden = next !== 'countdown';
 }
 
-function refreshPrep(message = 'Lift a panel to uncover its arrow socket.') {
+function refreshPrep(message) {
+  const patch=patched(setup);
+  message ||= patch?'Choose a token, then tap a snap point.':'Lift a panel to uncover its arrow socket.';
+  document.body.dataset.yard=setup.building;
+  document.body.dataset.layout=setup.layout;
+  find('layout-choice').value=setup.layout;
+  find('patch-bench').hidden=!patch;find('classic-bench').hidden=patch;
+  find('patch-help').hidden=!patch;find('patch-feedback').hidden=!patch;
+  if (patch) {
+    sequence=planBoard(setup.board,setup.building);
+    bench.sync();find('patch-feedback').textContent=message;
+  }
   prepBodies = intactBodies(setup);
   find('building').value=setup.building;
   find('objective').textContent=yards[setup.building].objective;
@@ -105,10 +123,16 @@ function refreshPrep(message = 'Lift a panel to uncover its arrow socket.') {
   find('run-heading').textContent=yards[setup.building].drop;
   find('size').options[1].textContent='Jumbo · '+capacity(setup)+' pips';
   find('token-count').textContent=(capacity(setup)-usedPips(setup))+' pips free';
+  if (patch) find('token-count').textContent=(capacity(setup)-usedPips(setup))+' tokens free';
   find('prep-message').textContent = message;
   find('stage-hint').textContent = removing ? 'Tap a fitted token to remove it.'
     : chosen ? 'Choose an empty socket to move this token.' : setup.closeUp ? 'Tap a panel to lift it, then fit its token.' : 'Inspect the lower panels.';
-  find('inspect').textContent=setup.closeUp ? 'Wide view' : 'Inspect';
+  if (patch) {
+    const active=setup.board.pieces.find(p=>p.id===bench.selected());
+    find('stage-hint').textContent=active ? active.id+' · '+TOOLS[active.type]+(active.type==='pop'?' '+active.level:'')+' · '+(active.lane==='lead'?'Lead':'Echo')
+      : setup.closeUp?'Tap a snap point to fit or edit.':'Tap a point or zoom in to place tokens.';
+  }
+  find('inspect').textContent=setup.closeUp ? 'Wide view' : patch?'Zoom in':'Inspect';
   find('inspect').setAttribute('aria-pressed',String(setup.closeUp));
   find('size').value=setup.jumbo ? 'jumbo' : 'small';
   find('rhythm').value=setup.rhythm;
@@ -179,8 +203,10 @@ function showStage() {
 
 function startCountdown() {
   if (phase !== 'prep') return;
-  if (!setup.tokens.length) return refreshPrep('Fit a token in any arrow socket to arm the plunger.');
+  if (!fitted(setup).length) return refreshPrep('Fit a token to arm the plunger.');
+  if (patched(setup) && !sequence.length) return refreshPrep('Echo is muted at the × peg. Lift that peg or assign a token to Lead.');
   preparation = cloneSetup(setup);
+  prepEditor=patched(setup)?bench.snapshot():null;
   chosen = null;
   removing = false;
   countdown = FUSE_TIME;
@@ -212,6 +238,11 @@ function liveFrame() {
 
 function recordedBeat(id,time) {
   const socket=sockets().find(s=>s.id===id);
+  if (patched(preparation)) {
+    const p=sequence.find(q=>q.id===id);
+    return labelBeat({type:'beat',socket:id,x:socket.x,y:socket.y,time,power:1,compact:true,
+      word:{arrow:'ZAP!',pop:'POW!',pixel:'BAM!'}[p.type]},p.type==='pop' && p.level===3);
+  }
   const other=sockets().find(s=>s.id!==id && preparation.tokens.includes(s.id));
   const side=other ? Math.sign(socket.x-other.x) : 0;
   return labelBeat({type:'beat',socket:id,x:socket.x,y:socket.y,time,power:1},preparation.jumbo,side);
@@ -240,9 +271,15 @@ function launch() {
   find('run-message').textContent = world.echo
     ? moves + ' plays first. ' + socketName(world.echo.id) + ' is up next.'
     : moves + ' fired. Watch where the pieces land.';
+  if (patched(setup)) find('run-message').textContent=world.opening.length?'Lead is playing. Watch the signal box.':'The box is holding the Echo beat.';
   announce(yards[setup.building].drop+' launched.');
-  sound.play(preparation.jumbo ? 'jumbo' : 'launch');
+  if (world.opening.length) playBeatSound(world.opening);
   draw();
+}
+
+function playBeatSound(ids) {
+  const big=patched(preparation) ? sequence.some(p=>ids.includes(p.id) && p.type==='pop' && p.level===3) : preparation.jumbo;
+  sound.play(big?'jumbo':'launch');
 }
 
 function stepWorld() {
@@ -259,17 +296,24 @@ function stepWorld() {
   const cues=contactCues(world.impacts,t,contactClock);
   recording.contacts.push(...cues);
   sound.contacts(cues);
+  const played=[];
   for (const hit of world.impacts) {
     const event={...hit,time:t};
     if (hit.type==='beat') {
       lastBeatTime=t;
       effects.push(recordedBeat(hit.socket,t));
-      sound.play('launch');
-      find('run-message').textContent = 'Beat '+(preparation.tokens.indexOf(hit.socket)+1)+'! ' + socketName(hit.socket) + ' joined the tumble.';
+      played.push(hit.socket);
+      if (patched(setup)) {
+        const p=sequence.find(q=>q.id===hit.socket);
+        find('run-message').textContent=p.lane.toUpperCase()+' · '+TOOLS[p.type]+' at '+p.id;
+      } else {
+        find('run-message').textContent='Beat '+(preparation.tokens.indexOf(hit.socket)+1)+'! '+socketName(hit.socket)+' joined the tumble.';
+      }
     } else {
       if (hit.type==='crush' || hit.type==='bed' || effects.length < 30) effects.push(event);
     }
   }
+  if (played.length) playBeatSound(played);
   pose = liveFrame();
   recordFrame(recording, t, pose);
   if (world.settled && displayTime>=displayEnd()) finishRun();
@@ -332,7 +376,7 @@ function replay() {
   pose = sampleRecording(recording, 0);
   find('stage-hint').textContent = 'Watching the recorded tumble';
   syncSpeed();
-  sound.play(preparation.jumbo ? 'jumbo' : 'launch');
+  if (world.opening.length) playBeatSound(world.opening);
   announce('Replaying recorded body motion.');
   showStage();
   draw();
@@ -345,8 +389,10 @@ function syncSpeed() {
   find('speed').setAttribute('aria-label', label + '. Switch playback speed.');
 }
 
-function loadBench(next, message, bringIntoView=true) {
+function loadBench(next, message, bringIntoView=true,editor) {
   setup = cloneSetup(next);
+  bench.reset(editor);
+  prepEditor=null;
   preparation = null;
   world = null;
   pose = null;
@@ -363,8 +409,8 @@ function loadBench(next, message, bringIntoView=true) {
 
 function rewind(full) {
   if (!full && !preparation) return;
-  const next=full ? freshSetup(setup.building) : preparation;
-  loadBench(next, full ? 'Fresh setup. '+capacity(next)+' pips ready.' : 'Setup restored. Change a single thing and try it.');
+  const next=full ? {...freshSetup(setup.building),layout:setup.layout} : preparation;
+  loadBench(next, full ? 'Fresh setup. '+capacity(next)+(patched(next)?' tokens ready.':' pips ready.') : 'Setup restored. Change a single thing and try it.',true,full?null:prepEditor);
 }
 
 function draw() {
@@ -378,11 +424,13 @@ function draw() {
     if (find('stage-hint').textContent!==hint) find('stage-hint').textContent=hint;
   }
   renderScene(canvas, {
-    ...frame, sockets:sockets().map(s=>setup.flipped ? {...s,dx:-s.dx} : s),
+    ...frame, yard:setup.building,board:patched(setup)?setup.board:null,sequence,
+    bodies:patched(setup) && !editing && time<(sequence[0]?.at || 0) ? prepBodies : frame.bodies,
+    sockets:sockets().map(s=>setup.flipped ? {...s,dx:-s.dx} : s),
     opened:setup.opened, closeUp:phase==='prep' && setup.closeUp, jumbo:setup.jumbo,
     fuse:phase==='countdown' ? 1-countdown/FUSE_TIME : 0,
-    placed: setup.tokens, phase, time, boomTiming:timing, reducedMotion:reduced, shake: reduced ? 0 : frame.shake,
-    selectedSocket: chosen, removing,
+    placed: fitted(setup), phase, time, boomTiming:timing, reducedMotion:reduced, shake: reduced ? 0 : frame.shake,
+    selectedSocket: patched(setup)?bench.selected():chosen, removing,
   });
 }
 
@@ -392,8 +440,15 @@ function tick(timestamp) {
   if (phase === 'countdown') {
     countdown -= dt;
     const progress=Math.min(1,1-countdown/FUSE_TIME);
-    const target=sockets().find(s=>s.id===setup.tokens[0]);
-    sound.fuse(progress,181+(target.x-181)*progress);
+    if (patched(setup)) {
+      const point=tracePath(inletPath(setup.board),progress/.72).at(-1);
+      const opening=sequence.find(p=>p.at===0);
+      const u=Math.max(0,(progress-.72)/.28);
+      sound.fuse(progress,point[0]+((opening?.x ?? point[0])-point[0])*u);
+    } else {
+      const target=sockets().find(s=>s.id===setup.tokens[0]);
+      sound.fuse(progress,181+(target.x-181)*progress);
+    }
     draw();
     if (countdown <= 0) launch();
   } else if (phase === 'run') {
@@ -409,9 +464,12 @@ function tick(timestamp) {
     const end=displayEnd();
     playhead = Math.min(end, playhead + dt * speed);
     pose = sampleRecording(recording, playhead);
-    for (const hit of pose.events) {
-      if (hit.type==='beat' && hit.time>previousTime && hit.time<=playhead) sound.play('launch');
+    const beats=new Map();
+    for (const hit of pose.events) if (hit.type==='beat' && hit.time>previousTime && hit.time<=playhead) {
+      if (!beats.has(hit.time)) beats.set(hit.time,[]);
+      beats.get(hit.time).push(hit.socket);
     }
+    for (const ids of beats.values()) playBeatSound(ids);
     const start=contactCursor;
     while (contactCursor<recording.contacts.length && recording.contacts[contactCursor].time<=playhead) contactCursor++;
     if (start!==contactCursor) sound.contacts(recording.contacts.slice(start,contactCursor));
@@ -439,7 +497,7 @@ document.addEventListener('click', (event) => {
   switch (button.dataset.action) {
     case 'socket': editSocket(button.dataset.socket); break;
     case 'inspect':
-      if (phase==='prep') { setup.closeUp=!setup.closeUp; refreshPrep(setup.closeUp?'Lift a panel to inspect its socket.':'Wide view. Tap Inspect to look closer.'); }
+      if (phase==='prep') { setup.closeUp=!setup.closeUp; refreshPrep(patched(setup)?undefined:setup.closeUp?'Lift a panel to inspect its socket.':'Wide view. Tap Inspect to look closer.'); }
       break;
     case 'flip':
       if (phase==='prep') { setup.flipped=!setup.flipped; refreshPrep(setup.flipped?'Sideways arrows mirrored.':'Original arrow directions.'); }
@@ -468,6 +526,15 @@ canvas.addEventListener('click', (event) => {
   sound.unlock();
   const p = scenePoint(canvas, event.clientX, event.clientY);
   if (!p) return;
+  if (patched(setup)) {
+    if (Math.abs(p.x-296)<=26 && p.y>=431 && p.y<=482) return startCountdown();
+    if (find('patch-router').open) {
+      for (let n=1;n<=4;n++) {const [x,y]=pinPoint(n);if(Math.hypot(p.x-x,p.y-y)<15) return bench.pin(n);}
+    }
+    const nearby=sockets().map(s=>({s,d:Math.hypot(s.x-p.x,s.y-p.y)})).sort((a,b)=>a.d-b.d)[0];
+    if (nearby.d<=24) bench.pick(nearby.s.id);
+    return;
+  }
   const radius = Math.max(26, Math.min(60, 21 * WORLD.width / canvas.getBoundingClientRect().width));
   const targets = [];
   for (const socket of sockets()) {
@@ -478,6 +545,11 @@ canvas.addEventListener('click', (event) => {
   if (nearest?.socket) editSocket(nearest.socket.id);
 });
 
+find('layout-choice').addEventListener('change',event=>{
+  if (phase!=='prep') return;
+  setup.layout=event.target.value;setup.closeUp=false;chosen=null;removing=false;
+  bench.reset();refreshPrep();
+});
 find('size').addEventListener('change',event=>{
   if (phase!=='prep') return;
   if (event.target.value==='jumbo' && setup.tokens.length>1) return refreshPrep('Leave one token fitted first. Jumbo uses the whole tray.');
@@ -494,7 +566,7 @@ find('building').addEventListener('change',event=>{
   benches.set(setup.building,cloneSetup(setup));
   const building=event.target.value;
   const saved=benches.get(building) || freshSetup(building);
-  loadBench(saved,'Lift a panel to uncover its arrow socket.',false);
+  loadBench(saved,undefined,false);
   const url=new URL(location.href);
   if (isStack()) url.searchParams.set('yard',building); else url.searchParams.delete('yard');
   history.replaceState(null,'',url);
@@ -525,14 +597,15 @@ function syncBoomControls() {
 
 function drawBoomPreview(now) {
   if (!boomDialog.open) return;
-  const socket=sockets().find(s=>s.id===setup.tokens[0]) || sockets()[0];
-  const jumbo=setup.jumbo || !setup.tokens.length;
+  const patch=patched(setup);
+  const socket=patch ? sequence.find(p=>p.id===bench.selected()) || sequence[0] || boardSockets(setup.building)[5] : sockets().find(s=>s.id===setup.tokens[0]) || sockets()[0];
+  const jumbo=patch ? socket.type==='pop' && socket.level===3 : setup.jumbo || !setup.tokens.length;
   const time=previewStart===null ? 0 : Math.max(0,(now-previewStart)/1000);
   if (time>=timing.durationMs/1000) previewStart=null;
-  const beat=labelBeat({type:'beat',socket:socket.id,x:socket.x,y:socket.y,time:0,power:1},jumbo);
+  const beat=labelBeat({type:'beat',socket:socket.id,x:socket.x,y:socket.y,time:0,power:1,word:patch?({arrow:'ZAP!',pop:'POW!',pixel:'BAM!'}[socket.type] || 'BAM!'):undefined,compact:patch},jumbo);
   renderScene(previewCanvas,{
-    phase:'prep',bodies:prepBodies,opened:[socket.id],placed:[socket.id],closeUp:true,
-    sockets:[setup.flipped ? {...socket,dx:-socket.dx} : socket],
+    yard:setup.building,board:patch?setup.board:null,sequence,phase:'prep',bodies:prepBodies,opened:[socket.id],placed:[socket.id],closeUp:true,
+    sockets:patch?sockets():[setup.flipped ? {...socket,dx:-socket.dx} : socket],
     events:previewStart===null ? [] : [beat],time,shake:0,reducedMotion:reduced,boomTiming:timing,
   });
 }
@@ -563,7 +636,9 @@ find('timing-defaults').addEventListener('click',()=>{
 });
 find('preview-boom').addEventListener('click',()=>{
   sound.unlock();
-  sound.play(setup.jumbo || !setup.tokens.length ? 'jumbo' : 'launch');
+  const candidate=sequence.find(p=>p.id===bench.selected()) || sequence[0];
+  const jumbo=patched(setup)?candidate?.type==='pop' && candidate.level===3:setup.jumbo || !setup.tokens.length;
+  sound.play(jumbo?'jumbo':'launch');
   previewStart=performance.now();
   drawBoomPreview(previewStart);
 });

@@ -222,6 +222,35 @@ dialog::backdrop { background: rgba(32,40,34,.58); }
   #results-panel .primary { min-height: 46px; }
   #results-panel .score-lines { margin-top: 13px; }
 }
+.layout-choice,.patch-fields label {display:block;font-size:.8rem;font-weight:700;}
+.layout-choice {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);margin-bottom:10px;}
+.layout-choice select,.patch-fields select {min-height:44px;max-width:100%;border:1px solid #829184;border-radius:5px;background:#fffdf5;color:var(--ink);font:600 13px var(--font);padding:0 6px;}
+.patch-head,.patch-actions {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.patch-head h3 {margin:0;font-size:1rem;}
+#patch-symbol,#lane-count {font-size:.76rem;color:var(--soft-ink);}
+.patch-fields {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:8px;}
+.patch-fields select {display:block;width:100%;margin-top:2px;}
+.patch-copy,.route-readout {font-size:.82rem;line-height:1.35;margin:7px 0;color:var(--soft-ink);}
+.snap-grid,.pin-bank {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;}
+.snap-grid button,.pin-bank button {min-height:44px;color:var(--ink);border:1px solid #84948b;border-radius:5px;background:#fbf5e5;font-weight:700;}
+.snap-grid button.fitted,.pin-bank button[aria-pressed=true] {background:#c6dfd4;}
+.snap-grid button[aria-pressed=true] {outline:2px solid #266255;outline-offset:-3px;}
+.patch-actions {margin:5px 0;}
+#inspect {white-space:nowrap;}
+.patch-actions button:disabled {opacity:.4;cursor:default;}
+#patch-router {border-block:1px solid var(--line);padding:3px 0;}
+#patch-router summary {cursor:pointer;min-height:44px;align-content:center;font-weight:700;}
+#patch-router summary span {margin-left:6px;}
+#patch-feedback {min-height:0;}
+body[data-yard=tower] .stage {aspect-ratio:5/5.2;max-height:76svh;}
+@media(min-width:731px) {
+  body[data-yard=tower] main.shell {max-width:1110px;}
+  body[data-yard=tower] .play-layout {grid-template-columns:minmax(0,1fr) clamp(315px,29vw,390px);}
+}
+@media(max-width:730px) {
+  body[data-yard=tower] .stage {aspect-ratio:4/5;max-height:66svh;}
+  body[data-layout=board]:not([data-yard=tower]) .stage {aspect-ratio:1/1;max-height:65svh;}
+}
 .building-title {display:inline-flex; align-items:center; position:relative; max-width:100%;}
 .building-title select {font:inherit; letter-spacing:inherit; line-height:1.15; color:inherit; background:transparent; border:0; border-radius:4px; appearance:none; padding:0 .68em 0 0; width:100%; min-height:44px; cursor:pointer;}
 .building-title span {position:absolute; right:.06em; color:var(--soft-ink); font:600 .5em/1 var(--font); pointer-events:none;}

@@ -1,6 +1,7 @@
 // The artwork shares the simulation's world coordinates. All moving paint is
 // clipped to the body's shape before its recorded pose is applied.
 import { panelScale } from './fracture.js';
+import { SYMBOLS, pieceBand, pieceAccent, restPin, INLET, dockPoint, pinPoint, inletPath, outletPath, tracePath, tokenGlyph } from './patchboard.js';
 import { drawBeatBursts } from './burst.js';
 import { waferScale } from './tower.js';
 import { WORLD, BARN } from './physics.js';
@@ -528,8 +529,8 @@ function paintPiece(ctx,b){
   else propPaint(ctx,b);
   ctx.restore();
 }
-function paintGroundLabels(ctx){
-  const left=WORLD.zoneLeft, right=WORLD.zoneRight, mid=(left+right)/2, y=floor+61;
+function paintGroundLabels(ctx,patch){
+  const left=WORLD.zoneLeft, right=WORLD.zoneRight, mid=(left+right)/2, y=floor+(patch?99:61);
   for (const [x,sign] of [[left,1],[right,-1]]) {
     line(ctx,[[x,y-8],[x,y+4],[mid-sign*86,y+4]],'#a98c5f',2);
     line(ctx,[[x+sign*5,y-8],[x+sign*5,y-3]],'#b89a69',1.7);
@@ -728,6 +729,76 @@ function fuseTrail(ctx,scene) {
   rect(ctx,x-8,y-4,16,8,'#fc961f');rect(ctx,x-4,y-8,8,16,'#ffd746');rect(ctx,x-4,y-4,8,8,'#fff8cd');
 }
 
+function patchCircuit(ctx,scene) {
+  const board=scene.board,editing=scene.phase==='prep',lit=scene.phase==='countdown';
+  const now=scene.time || 0;
+  if (!editing && !lit && (scene.phase==='results' || now>(scene.sequence.at(-1)?.at ?? 0)+.32)) return;
+  const [bx,by]=dockPoint(board.dock),input=inletPath(board);
+  const cable=(points,color)=>{line(ctx,points,'#34463e',5);line(ctx,points,color,2.3);};
+  function glow(points,u) {
+    const trace=tracePath(points,u),[x,y]=trace.at(-1);
+    line(ctx,trace,'#ffd661',3);
+    circle(ctx,x,y,6,'#ffd24b','#6b4a23',1.3);
+    circle(ctx,x,y,2.7,'#fffbe1');
+  }
+  cable(input,'#dbb980');
+  const muted=board.pins.includes(restPin(board.dock));
+  for (const p of board.pieces) {
+    const spot=scene.sockets.find(s=>s.id===p.id),out=outletPath(board,{...spot,lane:p.lane});
+    const pulse=scene.sequence.find(q=>q.id===p.id);
+    ctx.save();
+    if (p.lane==='echo') ctx.setLineDash([5,4]);
+    cable(out,p.lane==='lead'?'#f3ad52':muted?'#a49a90':'#8ddbc9');
+    ctx.restore();
+    if (lit && scene.fuse>.72 && pulse?.at===0) glow(out,(scene.fuse-.72)/.28);
+    if (!lit && !editing && pulse && pulse.at>0 && now>=pulse.at-.15 && now<=pulse.at+.045)
+      glow(out,(now-pulse.at+.15)/.15);
+  }
+  for (let i=1;i<=4;i++) {
+    const [x,y]=pinPoint(i);
+    const fitted=board.pins.includes(i);
+    circle(ctx,x,y,8,fitted?'#f8d17d':'#f5eee0',ink,1.6);
+    printing(ctx,i===restPin(board.dock)?'×':String(i),x,y+.5,11,ink);
+  }
+  round(ctx,bx-17,by-10,34,21,3,ink,'#f6d7a3',1.8);
+  printing(ctx,'BOX',bx,by,9,'#fff4d6');
+  for (const [i,on] of [true,!muted].entries()) rect(ctx,bx-11+i*14,by+5,8,2,on?'#91e1b9':'#a36c5c');
+  if (lit && scene.fuse<=.72) glow(input,scene.fuse/.72);
+  if (editing || lit) {
+    ctx.save();ctx.translate(INLET[0]-181,INLET[1]-(floor-5));toyPlunger(ctx,lit);ctx.restore();
+    for (const s of scene.sockets) {
+      const p=board.pieces.find(item=>item.id===s.id);
+      if (!p && !editing) continue;
+      const selected=scene.selectedSocket===s.id;
+      if (selected) round(ctx,s.x-19,s.y-16,38,32,6,'#f7bf56',ink,1.5);
+      round(ctx,s.x-16,s.y-13,32,26,5,p?pine:'#fff4d7',ink,1.8);
+      printing(ctx,p?tokenGlyph(p):SYMBOLS[s.band],s.x,s.y-3,14,p?'#fff3bf':pine);
+      printing(ctx,p?s.id+'·'+(p.lane==='lead'?'L':'E'):s.id,s.x,s.y+7,8,p?'#d2e9da':ink);
+    }
+  }
+}
+
+function framing(box,scene) {
+  const tower=scene.yard==='tower',patch=!!scene.board;
+  if (!tower && !patch) return {cx:scene.closeUp?473:W/2,cy:scene.closeUp?406:H/2,
+    scale:Math.min(box.width/W,box.height/H)*(scene.closeUp?2.05:scene.zoom || 1)};
+  const wide=scene.yard==='arcade',editing=['prep','countdown'].includes(scene.phase);
+  if (scene.closeUp) return {cx:473,cy:412,scale:Math.min(box.width/(wide?370:236),box.height/218)};
+  const shotWidth=wide?485:tower?380:400, shotHeight=tower?542:395;
+  const base=Math.min(box.width/shotWidth,box.height/shotHeight);
+  const cy=tower?322:395;
+  if (editing && !(tower && !patch && scene.phase==='countdown')) return {cx:473,cy,scale:base};
+  const blend=editing ? 1 : Math.min(1,(scene.time || 0)/.8);
+  let left=210,right=785,top=tower?68:162;
+  for (const b of scene.bodies) {
+    const radius=Math.hypot(b.w,b.h)/2;
+    left=Math.min(left,b.x-radius-9);right=Math.max(right,b.x+radius+9);top=Math.min(top,b.y-radius-12);
+  }
+  if (editing) left=126;
+  const scale=Math.min(box.width/(right-left),box.height/(560-top));
+  return {cx:473+((left+right)/2-473)*blend,cy:cy+((top+560)/2-cy)*blend,scale:base+(scale-base)*blend};
+}
+
 export function renderScene(canvas,scene) {
   const box=canvas.getBoundingClientRect();
   if(!box.width || !box.height)return;
@@ -743,14 +814,16 @@ export function renderScene(canvas,scene) {
   if(pixelLayer.height!==sceneHeight)pixelLayer.height=sceneHeight;
   const ctx=pixelLayer.getContext('2d');
   if(!landscape)landscape=makeLandscape(canvas);
-  const scale=Math.min(box.width/W,box.height/H)*(scene.closeUp?2.05:scene.zoom || 1);
+  const {cx,cy,scale}=framing(box,scene);
   const t=scene.time || 0, amount=scene.shake || 0;
-  const tx=box.width/2-(scene.closeUp?473:W/2)*scale+(Math.cos(t*76)*7.6+Math.sin(t*109)*2.0)*scale*amount;
-  const ty=box.height/2-(scene.closeUp?406:H/2)*scale+(Math.sin(t*91)*5.5-Math.cos(t*56)*2.4)*scale*amount;
+  const tx=box.width/2-cx*scale+(Math.cos(t*76)*7.6+Math.sin(t*109)*2.0)*scale*amount;
+  const ty=box.height/2-cy*scale+(Math.sin(t*91)*5.5-Math.cos(t*56)*2.4)*scale*amount;
   const targets=[];
   transforms.set(canvas,{tx,ty,scale,targets});
   ctx.setTransform(sceneWidth/box.width,0,0,sceneHeight/box.height,0,0);
-  rect(ctx,0,0,box.width,box.height,'#b5cfc0');
+  rect(ctx,0,0,box.width,box.height,'#87bcc3');
+  const turf=ty+(H+115)*scale;
+  rect(ctx,0,turf,box.width,Math.max(0,box.height-turf),'#d7b98a');
   ctx.translate(tx,ty);ctx.scale(scale,scale);
   ctx.lineCap='round';ctx.lineJoin='round';
   ctx.drawImage(landscape,-120,-120,W+240,H+240);
@@ -769,7 +842,7 @@ export function renderScene(canvas,scene) {
   effects(ctx,scene,false);
   for(const b of bodies)paintPiece(ctx,b);
   effects(ctx,scene,true);
-  if(scene.phase==='prep' || scene.phase==='countdown') {
+  if(!scene.board && (scene.phase==='prep' || scene.phase==='countdown')) {
     if(scene.phase==='countdown') fuseTrail(ctx,scene);
     toyPlunger(ctx,scene.phase==='countdown');
   }
@@ -779,8 +852,19 @@ export function renderScene(canvas,scene) {
   screen.setTransform(width/box.width,0,0,height/box.height,0,0);
   screen.translate(tx,ty);screen.scale(scale,scale);
   screen.lineCap='round';screen.lineJoin='round';
-  paintGroundLabels(screen);
-  if (scene.phase==='prep' || scene.phase==='countdown'){
+  paintGroundLabels(screen,scene.board);
+  if (scene.board) {
+    if (scene.phase==='prep') {
+      for (const b of bodies) {
+        if (b.kind==='prop' || b.kind==='tile' || b.kind==='frame') continue;
+        const y=b.y-b.h*.23;
+        round(screen,b.x-1,y-6,20,12,4,'#f5e5bb',ink,1);
+        printing(screen,SYMBOLS[pieceBand(b)]+'ABCD'[pieceAccent(b)],b.x+9,y+.5,8.4,pine);
+      }
+    }
+    patchCircuit(screen,scene);
+  }
+  if (!scene.board && (scene.phase==='prep' || scene.phase==='countdown')){
     const installed=new Set(scene.placed || []);
     for(const s of scene.sockets || []){
       if(scene.phase==='prep' && !scene.opened.includes(s.id)) panelCover(screen,s);
