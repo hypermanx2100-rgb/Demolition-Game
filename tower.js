@@ -24,6 +24,7 @@ export function buildTower(rows = TOWER_ROWS, groundY = 465) {
   return bodies;
 }
 export const TOWER = Object.freeze(buildTower());
+export const ARCADE = Object.freeze(buildTower([7,7,6,5,3]).map(b=>({...b,venue:'arcade'})));
 
 // Clip together neighboring tiles in each toy floor. A snap holds two local
 // endpoints together until they pull apart. It never targets a world position.
@@ -162,7 +163,7 @@ export function shatterTowerPiece(parent, makeBody) {
     const shape=box(parent.id+'-chip'+i,'crumb',parent.x+ox,parent.y+oy,w,h);
     shape.points=i%2 ? [[-w*.49,-h*.18],[-w*.24,-h*.50],[w*.5,-h*.32],[w*.36,h*.45],[-w*.4,h*.5]]
       : [[-w*.48,-h*.42],[w*.12,-h*.5],[w*.5,h*.04],[w*.25,h*.49],[-w*.5,h*.26]];
-    const child=makeBody({...shape,a:parent.a,floor:parent.floor,col:parent.col,sourceId:parent.id,
+    const child=makeBody({...shape,a:parent.a,floor:parent.floor,col:parent.col,sourceId:parent.id,venue:parent.venue,
       skin:slab?'slate':i===2?'glass':'brick',
       keepLoose:slab && parent.col===0 && parent.floor%2===1 && i===1});
     child.im=pieces.length*parent.im/(slab ? .5 : 1);

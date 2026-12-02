@@ -105,7 +105,7 @@ export function sampleRecording(recording, timeSeconds) {
     return Object.freeze(body);
   });
   const result = { ...before.presentation, bodies: Object.freeze(bodies), time };
-  for (const field of ['zoom', 'shake']) {
+  for (const field of ['zoom', 'shake', 'rumble']) {
     const from = before.presentation[field];
     const to = after.presentation[field];
     if (typeof from === 'number' && typeof to === 'number') result[field] = lerp(from, to, fraction);
@@ -214,9 +214,20 @@ export function scoreRun(recording, { usedTokens, tokenLimit = 2 } = {}) {
   const pilePercent=Math.round(100*pileHeight(recording,last)/Math.max(1,pileHeight(recording,first)));
   const lowPile=clean && noSpill && pilePercent<=55;
   bonuses.push(bonus('lowPile','Low Pile',lowPile,150,`${pilePercent}% of starting height. Aim for 55% or less on a clean, in-zone drop.`));
+  const arcade=recording.bodies.some(b=>b.venue==='arcade');
+  if (arcade) {
+    const beats=new Map();
+    for (const f of frames) {
+      for (const hit of f.presentation.events || []) if (hit.type==='beat') beats.set(hit.socket,hit.time);
+      if (beats.size===3) break;
+    }
+    const count=new Set(beats.values()).size;
+    bonuses.push(bonus('encore','Three-beat Encore',clean && count===3,200,
+      `${count}/3 separate beats. Bring down four floors for the encore.`));
+  }
   const total = base + bonuses.reduce((sum, item) => sum + item.points, 0);
   const crushed=recording.bodies.filter((b,i)=>b.kind==='wafer' && !last.motions[i]).length;
-  const summary = tower ? crushed+' wafer blocks crushed under the stack.' : spill ? (roofSpill ? 'The roof went visiting.' : 'A wall wandered off.') :
+  const summary = arcade ? crushed+' arcade bays crumbled.' : tower ? crushed+' wafer blocks crushed under the stack.' : spill ? (roofSpill ? 'The roof went visiting.' : 'A wall wandered off.') :
     clean ? 'Right on the mat.' : 'That barn is hanging on.';
   return {
     bedded:rubble.length, beddedInZone:rubble.filter(p=>p.inZone).length,

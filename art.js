@@ -279,6 +279,12 @@ function wallPaint(ctx,b) {
   for(const y of [ay+4,ay+hh-4]){
     rect(ctx,ax,y-3.5,ww,7,'#ebcfa0');rect(ctx,ax,y+3,ww,1.3,'#a47b56');
   }
+  if (right) {
+    for (let i=0;i<11;i++) {
+      const x=18+i*1.6, y=hh/2-4;
+      line(ctx,[[x,y],[x-4+i%4,y-5-(i*7)%10]],i%2?'#e9c168':'#b28945',2);
+    }
+  }
   [-1,1].forEach(s=>{
     const x=right?ax+ww-1:ax+1, y=ay+hh*(s<0?.22:.77);
     path(ctx,[[x,y-2],[x+(right?-15:15),y-1.6],[x+(right?-17:17),y],[x+(right?-15:15),y+1.6],[x,y+2]],'#55574a');
@@ -408,6 +414,42 @@ function paintFragment(ctx, b) {
   ctx.drawImage(sprite.bitmap,sprite.left,sprite.top,sprite.width,sprite.height);
 }
 
+// Each bay carries its own piece of the marquee when the arcade falls.
+function paintArcadeBay(ctx,b) {
+  const l=-b.w/2,r=b.w/2,t=-b.h/2,d=b.h/2;
+  const dark='#362d42', teal='#6de9d1', gold='#ffe495', pink='#ee785f';
+  path(ctx,[[l,t],[l+6,t-4],[r+6,t-4],[r+6,d-4],[r,d],[l,d]],'#946680',dark,1.7);
+  rect(ctx,l,t,b.w,b.h,b.kind==='tile'?'#953f59':'#674454');
+  if (b.kind==='tile') {
+    rect(ctx,l,t,b.w,3,b.floor%2 ? teal : pink);
+    for (let x=l+4;x<r-1;x+=10) rect(ctx,x,d-3,4,2,gold);
+    if (b.crown) {
+      path(ctx,[[-20,t],[-20,t-7],[-13,t-7],[-13,t-12],[13,t-12],[13,t-7],[20,t-7],[20,t]],dark,pink,2);
+      for (let i=-1;i<=1;i++) rect(ctx,i*8-2,t-8,4,4,teal);
+    }
+    return;
+  }
+  rect(ctx,l+4,t+3,b.w-8,b.h-6,dark);
+  rect(ctx,l+6,t+5,b.w-12,2,teal);
+  if (b.floor===2) {
+    printing(ctx,'ARCADE'[b.col],1,2,28,pink);
+    printing(ctx,'ARCADE'[b.col],0,0,28,gold);
+  } else if (b.floor===0) {
+    for (const x of [-9,8]) {
+      rect(ctx,x-6,t+10,12,17,pink);
+      rect(ctx,x-4,t+12,8,6,'#295563');
+      rect(ctx,x-3,t+13,4,2,teal);
+      rect(ctx,x-5,t+21,10,2,gold);
+      rect(ctx,x-5,t+23,10,6,'#87516a');
+    }
+  } else {
+    path(ctx,[[-16,7],[-7,-1],[0,6],[11,-6],[16,-3]],null,teal,2.6);
+    for (let i=0;i<3;i++) rect(ctx,l+9+i*10,d-7,4,2,pink);
+    rect(ctx,-11,t+10,3,3,gold);
+  }
+  if (b.wear>.28) line(ctx,[[l,t+8],[l+12,t+11],[l+8,t+17],[l+21,t+23]],'#dfb3ac',2);
+}
+
 function paintTowerPiece(ctx,b) {
   const l=-b.w/2, r=b.w/2, t=-b.h/2, d=b.h/2;
   const isTile=b.kind==='tile';
@@ -420,6 +462,7 @@ function paintTowerPiece(ctx,b) {
     line(ctx,b.points.slice(0,3).map(([x,y])=>[x+1,y-2]),top,1.8);
     return;
   }
+  if (b.venue==='arcade') return paintArcadeBay(ctx,b);
   const depth=isTile?7:5;
   path(ctx,[[l,t],[l+depth,t-4],[r+depth,t-4],[r,t]],isTile?'#a4c4b8':'#f1ce92',ink,1.3);
   path(ctx,[[r,t],[r+depth,t-4],[r+depth,d-4],[r,d]],isTile?'#486e70':'#af804b',ink,1.5);

@@ -1,3 +1,5 @@
+import { createFoley } from './foley.js';
+
 // Bake a repeatable boom once per audio context. The attack has a dry crack,
 // a low drum-like pressure pulse and a short midrange knock for small speakers.
 // Darker, scattered reflections trail off underneath the falling debris.
@@ -48,7 +50,7 @@ export function createSound() {
   let boomSample, lastBoom;
   let muted = false;
   let voices = 0;
-  let lastImpact = -Infinity;
+  let foley;
   let lastTick = -Infinity;
   const level = 0.28;
 
@@ -61,6 +63,7 @@ export function createSound() {
         master = context.createGain();
         master.gain.value = muted ? 0 : level;
         master.connect(context.destination);
+        foley=createFoley(context,master);
       }
       if (context.state !== 'running' && !pendingResume) {
         pendingResume = context.resume().catch(() => {}).finally(() => {
@@ -77,6 +80,7 @@ export function createSound() {
 
   function setMuted(value) {
     muted = Boolean(value);
+    if (muted) foley?.stop();
     if (master && context.state !== 'closed') {
       const now = context.currentTime;
       const gain = master.gain;
@@ -132,7 +136,7 @@ export function createSound() {
   }
 
   function play(cue, intensity = 1) {
-    if (muted || !context || !master) return;
+    if (muted || !context || !master || document.hidden) return;
     if (context.state !== 'running') {
       // A tap can fit a token while the browser is still unlocking its speaker.
       if (pendingResume) {
@@ -146,7 +150,6 @@ export function createSound() {
       return;
     }
     const now = context.currentTime;
-    const strength = Math.max(0, Math.min(1, Number(intensity) || 0));
     switch (cue) {
       case 'place':
         note(now, 0.075, 540, 350, 0.21, 'triangle');
@@ -168,15 +171,6 @@ export function createSound() {
       case 'jumbo':
         boom(now,cue==='jumbo');
         break;
-      case 'impact': {
-        if (strength <= 0.02 || now - lastImpact < 0.095) return;
-        const rest = Math.min(1, (now - lastImpact) / 0.4);
-        lastImpact = now;
-        const volume = Math.sqrt(strength) * (0.12 + rest * 0.18);
-        note(now, 0.065 + 0.07 * strength, 190 - 60 * strength, 61, volume, 'triangle');
-        note(now, 0.041, 415, 211, volume * 0.3);
-        break;
-      }
       case 'bonus':
         note(now, 0.1, 524, 516, 0.18);
         note(now + 0.074, 0.16, 698, 690, 0.16);
@@ -189,5 +183,15 @@ export function createSound() {
     }
   }
 
-  return { unlock, setMuted, play };
+  const audible=()=>!muted && context?.state==='running' && !document.hidden;
+  return {
+    unlock,setMuted,play,stopFoley:()=>foley?.stop(),
+    fuse(progress,x) {
+      if (audible()) foley.bed('fuse',.46+.23*progress,.86+.28*progress,(x-500)/500);
+    },
+    rumble(activity,stack) {
+      if (audible()) foley.bed('rumble',activity*(stack ? .90 : .56),stack ? .88 : 1.15);
+    },
+    contacts(cues) { if (audible()) for (const cue of cues) foley.contact(cue); },
+  };
 }

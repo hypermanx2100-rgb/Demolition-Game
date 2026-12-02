@@ -1,7 +1,7 @@
 import { copyFile, mkdir } from 'node:fs/promises';
 
 const assets = [
-  'index.html', 'style.css', 'main.js', 'art.js', 'burst.js', 'sound.js',
+  'index.html', 'style.css', 'main.js', 'art.js', 'burst.js', 'sound.js', 'foley.js',
   'shapes.js', 'fracture.js', 'tower.js', 'physics.js', 'run.js',
   'manifest.webmanifest', 'plunger-icon.png',
 ];

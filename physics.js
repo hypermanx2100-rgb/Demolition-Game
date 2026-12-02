@@ -1,5 +1,5 @@
 import { box } from './shapes.js';
-import { TOWER, MATERIALS, floorSnaps, prepareSnaps, solveSnap, waferScale, windTower, loadedWafers, shatterTowerPiece } from './tower.js';
+import { TOWER, ARCADE, MATERIALS, floorSnaps, prepareSnaps, solveSnap, waferScale, windTower, loadedWafers, shatterTowerPiece } from './tower.js';
 import { fracture, panelScale } from './fracture.js';
 
 // All distances are board units. Nothing in this toy simulation represents a physical scale.
@@ -12,6 +12,9 @@ export const SOCKETS = Object.freeze([
   { id:'sweep', label:'Sweep', x:413, y:432, dx:-.72, dy:.70, tagX:349, tagY:405 },
   { id:'pop', label:'Pop', x:533, y:432, dx:.72, dy:-.70, tagX:597, tagY:405 },
 ]);
+
+const arcadeSockets=SOCKETS.map(s=>({...s,x:473+(s.x-473)*2,tagX:473+(s.tagX-473)*1.55}));
+export const socketsFor=building=>building==='arcade' ? arcadeSockets : SOCKETS;
 
 export const PROPS = Object.freeze([
   { id: 'crate', label: 'Crate', x: 296, y: 445, w: 43, h: 40 },
@@ -85,11 +88,13 @@ function windUp(b, picked) {
   if (picked.has('pop')) kick(b, side*40, -77, side*0.65);
 }
 
-export function prepBodies(setup = {}, modules = TOWER) {
+const designFor=building=>building==='arcade' ? ARCADE : building==='tower' ? TOWER : BARN;
+
+export function prepBodies(setup = {}, modules = designFor(setup.building)) {
   const cleared = new Set(setup.cleared || []);
   const props = PROPS.filter(p => !cleared.has(p.id))
     .map(p => box(p.id, 'prop', p.x, p.y, p.w, p.h));
-  return [...(setup.building === 'tower' ? modules : BARN), ...props];
+  return [...modules, ...props];
 }
 
 // The Tuck toy nudges the broken door faces toward the mat and sends the
@@ -102,14 +107,15 @@ const tuckKicks = {
   beam: [85,55,-1.5],
 };
 
-export function createWorld(setup = {}, modules = TOWER) {
-  const tower = setup.building === 'tower';
+export function createWorld(setup = {}, modules = designFor(setup.building)) {
+  const tower = setup.building === 'tower' || setup.building === 'arcade';
   const stackHeight = tower ? modules.reduce((h, b) => Math.max(h, WORLD.groundY - b.y + b.h / 2), 1) : 1;
   const beat = setup.rhythm === 'quick' ? .45 : setup.rhythm === 'late' ? .90 : 0;
   const tokens = setup.tokens || [];
-  const echo = beat && tokens.length === 2 ? { id:tokens[1], at:beat } : null;
+  const pendingBeats=beat ? tokens.slice(1).map((id,i)=>({id,at:(i+1)*beat})) : [];
+  const echo=pendingBeats.shift() || null;
   const opening = echo ? tokens.slice(0,1) : tokens;
-  const sources = SOCKETS.filter(socket => opening.includes(socket.id));
+  const sources = socketsFor(setup.building).filter(socket => opening.includes(socket.id));
   const picked = new Set(sources.map(socket => socket.id));
   const bodies = [];
   for (const parent of prepBodies(setup,modules)) {
@@ -153,7 +159,7 @@ export function createWorld(setup = {}, modules = TOWER) {
     if (setup.jumbo) { b.vx *= 1.45; b.vy *= 1.45; b.va *= 1.3; }
   }
   return {
-    echo, flipped:!!setup.flipped, opening:sources.map(s=>s.id), tower, snaps:tower ? floorSnaps(bodies) : [], crushed: 0, loading:false, bodies, rubble:[], time: 0, settled: false, impacts: [], quiet: 0, slowTicks: 0, fineContacts: false,
+    echo, pendingBeats, building:setup.building, flipped:!!setup.flipped, opening:sources.map(s=>s.id), tower, snaps:tower ? floorSnaps(bodies) : [], crushed: 0, loading:false, bodies, rubble:[], time: 0, settled: false, impacts: [], quiet: 0, slowTicks: 0, fineContacts: false,
     rubbleBeds:new Map(), scenery: [
       fixed(box('floor','ground',500,550,2600,170)),
       fixed(box('fence','fence',WORLD.fenceX,452,8,26)),
@@ -253,6 +259,20 @@ function resolve(c) {
   }
 }
 
+// Contacts can play a pair, e.g. a window shard striking a steel lip.
+function surface(body) {
+  if (body.skin==='glass' || (body.kind==='roof' && body.section===1)) return 'glass';
+  if (body.id==='bale' || (body.parentId==='wall-right' && body.section===1 && body.strip===1)) return 'hay';
+  if (body.kind==='tile' || body.skin==='slate') return 'steel';
+  if (body.venue==='arcade' && body.floor===0 && body.kind==='wafer') return 'wood';
+  if (body.kind==='wafer' || body.kind==='crumb' || body.kind==='scree') return 'concrete';
+  if (['wall','frame','roof','fence','prop'].includes(body.kind)) return 'wood';
+}
+
+function contactMaterials(a,b) {
+  return [...new Set([surface(a),b && surface(b)].filter(Boolean))];
+}
+
 // Consolidate tower rubble into shallow collision ridges. Later pieces can
 // glance off a ridge or come to rest on it, at the height drawn on the tape.
 function raiseRubbleBed(world,b) {
@@ -350,7 +370,7 @@ function substep(world,dt) {
       }
     }
     if (strongest.vn < -70 && world.impacts.length<6) {
-      world.impacts.push({ type:ground ? 'ground' : 'hit', x:strongest.x,y:strongest.y,power:Math.min(1,-strongest.vn/340) });
+      world.impacts.push({ type:ground ? 'ground' : 'hit', materials:contactMaterials(c.a,c.b), x:strongest.x,y:strongest.y,power:Math.min(1,-strongest.vn/340) });
     }
   }
   // A supported stack needs more passes than a flying toy to transmit static friction.
@@ -378,7 +398,7 @@ function substep(world,dt) {
       const bed=world.tower ? raiseRubbleBed(world,b) : {};
       const y=WORLD.groundY-(bed.bedHeight||0);
       world.rubble.push({id:b.id,kind:b.kind,skin:b.skin,x,y,width,inZone,pose:[b.x,b.y,b.a],...bed});
-      world.impacts.push({type:'bed',id:b.id,x,y,power:b.kind==='crumb' ? .40 : .85});
+      world.impacts.push({type:'bed',materials:contactMaterials(b),id:b.id,x,y,power:b.kind==='crumb' ? .40 : .85});
       if (b.kind==='tile') scattered.push(...shatterTowerPiece(b,rigid));
     }
     world.bodies = bodies.filter(b=>!bedded.has(b)).concat(scattered);
@@ -393,7 +413,7 @@ function substep(world,dt) {
       world.bodies=world.bodies.flatMap(b => replacing.has(b) ? shatterTowerPiece(b,rigid) : [b]);
       for (const b of broken) {
         world.crushed++;
-        world.impacts.push({type:'crush',id:b.id,x:b.x,y:b.y,power:.75});
+        world.impacts.push({type:'crush',materials:[surface(b),'glass'],id:b.id,x:b.x,y:b.y,power:.75});
       }
       world.quiet=0;
     }
@@ -405,7 +425,7 @@ export function advance(world) {
   if (world.settled) return;
   world.impacts.length=0;
   if (world.echo && world.time+1/60 >= world.echo.at-1e-9) {
-    const socket = SOCKETS.find(s=>s.id===world.echo.id);
+    const socket = socketsFor(world.building).find(s=>s.id===world.echo.id);
     const side = world.flipped ? -1 : 1;
     // The encore changes the motion of the remaining toy pieces on one musical beat.
     for (const b of world.bodies) if (b.kind !== 'prop') {
@@ -414,7 +434,7 @@ export function advance(world) {
       if (socket.id==='pop') kick(b,85*side,-155,1.7*side);
     }
     world.impacts.push({type:'beat', socket:socket.id, x:socket.x,y:socket.y,power:1});
-    world.echo=null;
+    world.echo=world.pendingBeats.shift() || null;
     world.quiet=0;
   }
   world.loading=false;

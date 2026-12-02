@@ -41,7 +41,7 @@
   </header>
   <main class="shell">
     <div class="job-heading">
-      <div><h1><span class="building-title"><select id="building" aria-label="Choose building"><option value="barn">Little Red Barn</option><option value="tower">Wafer Tower</option></select><span aria-hidden="true">▾</span></span></h1><p id="objective">Bring down the barn inside the drop zone. Mind the neighbor’s fence.</p></div>
+      <div><h1><span class="building-title"><select id="building" aria-label="Choose building"><option value="barn">Little Red Barn</option><option value="tower">Wafer Tower</option><option value="arcade">Switchback Arcade</option></select><span aria-hidden="true">▾</span></span></h1><p id="objective">Bring down the barn inside the drop zone. Mind the neighbor’s fence.</p></div>
       <span class="phase-badge" id="stage-phase">Setup</span>
     </div>
     <div class="play-layout">
@@ -117,13 +117,14 @@
     <ol class="help-steps">
       <li><strong>Prep the building.</strong> Choose Inspect to zoom in. Tap a facade panel to lift its cover, then tap again to fit the arrow token. The bench buttons also open the panels.</li>
       <li><strong>Make an adjustment.</strong> Tap an occupied socket, then an empty one to move the token. Choose Remove, then tap a socket to take its token back.</li>
-      <li><strong>Hit the plunger.</strong> Follow the spark from the plunger. Two small tokens can play together or on separate beats in fitting order. One jumbo token uses both pips. Skip fuse starts the tumble immediately.</li>
+      <li><strong>Hit the plunger.</strong> Follow the spark from the plunger. Small tokens play together or on successive beats in fitting order. The arcade has three pips. One jumbo token uses the whole tray. Skip fuse starts the tumble immediately.</li>
       <li><strong>Watch or rewind.</strong> Replay your drop at full or half speed. Try again returns to your last setup. Full reset starts this building fresh.</li>
     </ol>
     <p class="panel-copy">Watch for pixel dust at ground level. A hard landing can shatter a panel into permanent rubble. The result counts how many deposits landed inside the marked zone.</p>
     <h3>Scoring</h3>
     <p class="panel-copy">Low Pile adds 150 when a clean, in-zone pile finishes at 55% of the original height or less.</p>
     <p id="barn-scoring" class="panel-copy">The seven original sections are worth 100 points each. A split section counts once when at least half its area comes down. <strong>Clean Drop</strong> adds 300 for at least 5 of 7 sections down. <strong>No Spill</strong> adds 200 if at least one section falls and every roof and wall fragment stays inside the zone for the entire drop. Earn both with one token left for another 100 from <strong>Spare Token</strong>.</p>
+    <p id="arcade-scoring" class="panel-copy" hidden>Each fallen floor earns 100 points. Bring down four of the five floors for Clean Drop. Play Tuck, Sweep and Pop on three separate beats in any order and earn Clean Drop to collect the 200-point Encore.</p>
     <p id="tower-scoring" class="panel-copy" hidden>Gold window blocks crack and break into three shards. Falling floor tiles can chip into the rubble bed. Loose pieces roll, bounce and land on the growing pile. A floor earns 100 points when at least half its blue tiles drop. Six of eight floors earn Clean Drop. Keep every blue tile in the zone for No Spill and earn both with an unused token for Spare Token.</p>
     <form method="dialog"><button class="primary">Back to the yard</button></form>
   </dialog>

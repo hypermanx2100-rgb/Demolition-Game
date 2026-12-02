@@ -1,22 +1,29 @@
-import { WORLD, SOCKETS, PROPS, prepBodies as intactBodies, createWorld, advance } from './physics.js';
+import { WORLD, socketsFor, PROPS, prepBodies as intactBodies, createWorld, advance } from './physics.js';
 import { renderScene, scenePoint } from './art.js';
 import { cloneSetup, createRecording, recordFrame, sampleRecording, scoreRun } from './run.js';
 import { labelBeat, boomTiming, MAX_BOOM_MS } from './burst.js';
+import { contactCues } from './foley.js';
 import { createSound } from './sound.js';
 
 const find = (id) => document.getElementById(id);
 const canvas = find('yard');
 const stage = find('stage');
 const sound = createSound();
-const TOKEN_LIMIT = 2;
+const yards={
+  barn:{pips:2,drop:'Barn drop',objective:"Bring down the barn inside the drop zone. Mind the neighbor's fence."},
+  tower:{pips:2,drop:'Tower drop',objective:'Pile eight floors into the drop zone. Watch the lower windows break into rubble.'},
+  arcade:{pips:3,drop:'Arcade drop',objective:'Bring down four floors. Play three separate beats for the Encore.'},
+};
+const capacity=s=>yards[s.building].pips;
 const STEP = 1 / 60;
 const FUSE_TIME = 1.8;
 const freshSetup = (building='barn') => ({
   building,tokens:[],cleared:PROPS.map(p=>p.id),opened:[],closeUp:false,
   jumbo:false,flipped:false,rhythm:'quick',
 });
-const usedPips = s => s.tokens.length * (s.jumbo ? 2 : 1);
-const initialBuilding = new URL(location.href).searchParams.get('yard')==='tower' ? 'tower' : 'barn';
+const usedPips = s => s.tokens.length * (s.jumbo ? capacity(s) : 1);
+const yardParam=new URL(location.href).searchParams.get('yard');
+const initialBuilding = Object.hasOwn(yards,yardParam) ? yardParam : 'barn';
 const benches = new Map();
 const phases = ['prep', 'countdown', 'run', 'results', 'replay'];
 const phaseLabels = {
@@ -55,8 +62,10 @@ let shown = 0;
 let lastTick = null;
 let muted = readPref('muted', false);
 let reduced = readPref('reduced', matchMedia('(prefers-reduced-motion: reduce)').matches);
-const isTower = () => setup.building==='tower';
-const sockets = () => SOCKETS;
+let contactCursor=0;
+const contactClock=new Map();
+const isStack = () => setup.building!=='barn';
+const sockets = () => socketsFor(setup.building);
 const socketName = (id) => sockets().find((socket) => socket.id === id)?.label || id;
 
 function announce(message) {
@@ -73,6 +82,7 @@ function preferences() {
 
 function setPhase(next) {
   if (!phases.includes(next)) return;
+  sound.stopFoley();
   phase = next;
   document.body.dataset.phase = next;
   stage.dataset.phase = next;
@@ -90,11 +100,11 @@ function setPhase(next) {
 function refreshPrep(message = 'Lift a panel to uncover its arrow socket.') {
   prepBodies = intactBodies(setup);
   find('building').value=setup.building;
-  find('objective').textContent=isTower() ? 'Pile eight floors into the drop zone. Watch the lower windows break into rubble.' : 'Bring down the barn inside the drop zone. Mind the neighbor’s fence.';
-  find('barn-scoring').hidden=isTower();
-  find('tower-scoring').hidden=!isTower();
-  find('run-heading').textContent=isTower() ? 'Tower drop' : 'Barn drop';
-  find('token-count').textContent = (TOKEN_LIMIT - usedPips(setup)) + ' pips free';
+  find('objective').textContent=yards[setup.building].objective;
+  for (const id of Object.keys(yards)) find(id+'-scoring').hidden=setup.building!==id;
+  find('run-heading').textContent=yards[setup.building].drop;
+  find('size').options[1].textContent='Jumbo · '+capacity(setup)+' pips';
+  find('token-count').textContent=(capacity(setup)-usedPips(setup))+' pips free';
   find('prep-message').textContent = message;
   find('stage-hint').textContent = removing ? 'Tap a fitted token to remove it.'
     : chosen ? 'Choose an empty socket to move this token.' : setup.closeUp ? 'Tap a panel to lift it, then fit its token.' : 'Inspect the lower panels.';
@@ -112,7 +122,7 @@ function refreshPrep(message = 'Lift a panel to uncover its arrow socket.') {
     const installed = setup.tokens.includes(id);
     button.setAttribute('aria-pressed', String(installed));
     const open=setup.opened.includes(id);
-    const state=!open ? 'Lift panel' : !installed ? 'Fit token' : setup.jumbo ? 'Jumbo' : setup.rhythm==='duet' ? 'Fitted' : setup.tokens.indexOf(id)===0 ? 'Beat 1' : 'Beat 2';
+    const state=!open ? 'Lift panel' : !installed ? 'Fit token' : setup.jumbo ? 'Jumbo' : setup.rhythm==='duet' ? 'Fitted' : 'Beat '+(setup.tokens.indexOf(id)+1);
     button.querySelector('small').textContent=state;
     button.setAttribute('aria-label',socketName(id)+', '+state);
     button.dataset.selected = String(chosen === id);
@@ -152,8 +162,8 @@ function editSocket(id) {
     sound.play('place');
     return refreshPrep('Moved ' + from + ' token to ' + name + '.');
   }
-  if (usedPips(setup) >= TOKEN_LIMIT) {
-    return refreshPrep('Both pips are in use. Move a fitted token or choose Small.');
+  if (usedPips(setup) >= capacity(setup)) {
+    return refreshPrep('The tray is full. Move or remove a fitted token.');
   }
   setup.tokens.push(id);
   sound.play('place');
@@ -192,14 +202,17 @@ function liveFrame() {
   const ease = Math.min(1, t / 0.85);
   return {
     bodies: world.bodies, rubble:world.rubble, events: effects, crushed:world.crushed,
+    rumble: world.settled ? 0 : Math.min(1,world.bodies.reduce((sum,b)=>
+      sum+Math.min(240,Math.max(0,b.vy)+.24*Math.abs(b.vx)+Math.abs(b.va)*9),0)/
+      (110*Math.max(8,prepBodies.length))),
     zoom: 1 - 0.055 * ease * (2 - ease),
     shake: Math.max(shake * 0.32, Math.pow(Math.max(0, 1 - t / 0.46), 1.6)),
   };
 }
 
 function recordedBeat(id,time) {
-  const socket=SOCKETS.find(s=>s.id===id);
-  const other=SOCKETS.find(s=>s.id!==id && preparation.tokens.includes(s.id));
+  const socket=sockets().find(s=>s.id===id);
+  const other=sockets().find(s=>s.id!==id && preparation.tokens.includes(s.id));
   const side=other ? Math.sign(socket.x-other.x) : 0;
   return labelBeat({type:'beat',socket:id,x:socket.x,y:socket.y,time,power:1},preparation.jumbo,side);
 }
@@ -219,13 +232,15 @@ function launch() {
   score = null;
   pose = liveFrame();
   recording = createRecording(pose);
+  recording.contacts=[];
+  contactClock.clear();
   setPhase('run');
-  find('stage-hint').textContent = isTower() ? 'Watch the lower floors crumble.' : 'Keep the roof inside the fence!';
+  find('stage-hint').textContent = isStack() ? 'Watch the lower floors crumble.' : 'Keep the roof inside the fence!';
   const moves = world.opening.map(socketName).join(' + ');
   find('run-message').textContent = world.echo
     ? moves + ' plays first. ' + socketName(world.echo.id) + ' is up next.'
     : moves + ' fired. Watch where the pieces land.';
-  announce(isTower() ? 'Tower launched.' : 'Barn launched.');
+  announce(yards[setup.building].drop+' launched.');
   sound.play(preparation.jumbo ? 'jumbo' : 'launch');
   draw();
 }
@@ -241,20 +256,20 @@ function stepWorld() {
   displayTime=world.time;
   const t = world.time;
   effects = effects.filter(event=>t-event.time < (event.type==='beat' ? MAX_BOOM_MS/1000 : 1.15));
-  let peak = 0;
-  for (const hit of world.impacts || []) {
+  const cues=contactCues(world.impacts,t,contactClock);
+  recording.contacts.push(...cues);
+  sound.contacts(cues);
+  for (const hit of world.impacts) {
     const event={...hit,time:t};
     if (hit.type==='beat') {
       lastBeatTime=t;
       effects.push(recordedBeat(hit.socket,t));
       sound.play('launch');
-      find('run-message').textContent = 'Second beat! ' + socketName(hit.socket) + ' joined the tumble.';
+      find('run-message').textContent = 'Beat '+(preparation.tokens.indexOf(hit.socket)+1)+'! ' + socketName(hit.socket) + ' joined the tumble.';
     } else {
       if (hit.type==='crush' || hit.type==='bed' || effects.length < 30) effects.push(event);
-      peak=Math.max(peak,hit.power);
     }
   }
-  if (peak > 0) sound.play('impact', Math.min(1, peak));
   pose = liveFrame();
   recordFrame(recording, t, pose);
   if (world.settled && displayTime>=displayEnd()) finishRun();
@@ -292,7 +307,7 @@ function fillBonuses(count, audible) {
 function showScore(animate) {
   setPhase('results');
   find('score-lines').replaceChildren();
-  addLine(isTower()?'Floors down':'Barn down',score.down+' of '+score.totalPieces+(isTower()?' floors down.':' sections down.'),score.base,score.base>0);
+  addLine(isStack()?'Floors down':'Barn down',score.down+' of '+score.totalPieces+(isStack()?' floors down.':' sections down.'),score.base,score.base>0);
   shown = 0;
   tallyTime = 0;
   find('result-title').textContent = score.spill ? 'Fence inspector incoming!' : score.clean ? 'That’ll stack.' : 'A little more tumble?';
@@ -303,7 +318,7 @@ function showScore(animate) {
 }
 
 function finishRun() {
-  score = scoreRun(recording, { usedTokens: usedPips(preparation), tokenLimit: TOKEN_LIMIT });
+  score = scoreRun(recording, { usedTokens: usedPips(preparation), tokenLimit: capacity(preparation) });
   sound.play('finish');
   showScore(true);
   announce(find('result-title').textContent + ' ' + score.summary);
@@ -312,6 +327,7 @@ function finishRun() {
 function replay() {
   if ((phase !== 'results' && phase !== 'replay') || !recording) return;
   setPhase('replay');
+  contactCursor=0;
   playhead = 0;
   pose = sampleRecording(recording, 0);
   find('stage-hint').textContent = 'Watching the recorded tumble';
@@ -348,7 +364,7 @@ function loadBench(next, message, bringIntoView=true) {
 function rewind(full) {
   if (!full && !preparation) return;
   const next=full ? freshSetup(setup.building) : preparation;
-  loadBench(next, full ? 'Fresh setup. Two tokens ready.' : 'Setup restored. Change a single thing and try it.');
+  loadBench(next, full ? 'Fresh setup. '+capacity(next)+' pips ready.' : 'Setup restored. Change a single thing and try it.');
 }
 
 function draw() {
@@ -357,8 +373,8 @@ function draw() {
   const frame = editing ? { bodies: prepBodies, events: [], zoom: 1, shake: 0 } : pose;
   if (!frame) return;
   const time = editing ? 0 : phase === 'replay' ? playhead : displayTime;
-  if (isTower() && (phase==='run'||phase==='replay')) {
-    const hint=(phase==='replay'?'Replay · ':'')+(frame.crushed||0)+' wafer blocks crushed';
+  if (isStack() && (phase==='run'||phase==='replay')) {
+    const hint=(phase==='replay'?'Replay · ':'')+(frame.crushed||0)+(setup.building==='arcade'?' arcade bays crumbled':' wafer blocks crushed');
     if (find('stage-hint').textContent!==hint) find('stage-hint').textContent=hint;
   }
   renderScene(canvas, {
@@ -375,6 +391,9 @@ function tick(timestamp) {
   lastTick = timestamp;
   if (phase === 'countdown') {
     countdown -= dt;
+    const progress=Math.min(1,1-countdown/FUSE_TIME);
+    const target=sockets().find(s=>s.id===setup.tokens[0]);
+    sound.fuse(progress,181+(target.x-181)*progress);
     draw();
     if (countdown <= 0) launch();
   } else if (phase === 'run') {
@@ -383,20 +402,20 @@ function tick(timestamp) {
       accumulator -= STEP;
       stepWorld();
     }
+    if (phase==='run') sound.rumble(pose.rumble,isStack());
     draw();
   } else if (phase === 'replay') {
     const previousTime = playhead;
     const end=displayEnd();
     playhead = Math.min(end, playhead + dt * speed);
     pose = sampleRecording(recording, playhead);
-    // Replay audible impacts only as the playback clock crosses the saved hit.
-    let peak = 0;
     for (const hit of pose.events) {
-      if (hit.time > previousTime && hit.time <= playhead) {
-        if (hit.type==='beat') sound.play('launch'); else peak = Math.max(peak, hit.power);
-      }
+      if (hit.type==='beat' && hit.time>previousTime && hit.time<=playhead) sound.play('launch');
     }
-    if (peak) sound.play('impact', peak);
+    const start=contactCursor;
+    while (contactCursor<recording.contacts.length && recording.contacts[contactCursor].time<=playhead) contactCursor++;
+    if (start!==contactCursor) sound.contacts(recording.contacts.slice(start,contactCursor));
+    sound.rumble(pose.rumble,isStack());
     const progress = find('replay-progress');
     if (progress) progress.value = playhead/end;
     draw();
@@ -461,14 +480,14 @@ canvas.addEventListener('click', (event) => {
 
 find('size').addEventListener('change',event=>{
   if (phase!=='prep') return;
-  if (event.target.value==='jumbo' && setup.tokens.length>1) return refreshPrep('Remove one fitted token first. Jumbo uses both pips.');
+  if (event.target.value==='jumbo' && setup.tokens.length>1) return refreshPrep('Leave one token fitted first. Jumbo uses the whole tray.');
   setup.jumbo=event.target.value==='jumbo';
-  refreshPrep(setup.jumbo?'Jumbo uses both pips for one bigger arcade move.':'Small tokens use one pip each.');
+  refreshPrep(setup.jumbo?'Jumbo uses the whole tray for one bigger arcade move.':'Small tokens use one pip each.');
 });
 find('rhythm').addEventListener('change',event=>{
   if (phase!=='prep') return;
   setup.rhythm=event.target.value;
-  refreshPrep(setup.rhythm==='duet'?'Both fitted tokens play together.':'Fit two tokens. The second plays on the echo.');
+  refreshPrep(setup.rhythm==='duet'?'Fitted tokens play together.':'Fit tokens in the order you want to hear each beat.');
 });
 find('building').addEventListener('change',event=>{
   if (phase!=='prep' && phase!=='results') return;
@@ -477,7 +496,7 @@ find('building').addEventListener('change',event=>{
   const saved=benches.get(building) || freshSetup(building);
   loadBench(saved,'Lift a panel to uncover its arrow socket.',false);
   const url=new URL(location.href);
-  if (isTower()) url.searchParams.set('yard','tower'); else url.searchParams.delete('yard');
+  if (isStack()) url.searchParams.set('yard',building); else url.searchParams.delete('yard');
   history.replaceState(null,'',url);
 });
 
@@ -506,7 +525,7 @@ function syncBoomControls() {
 
 function drawBoomPreview(now) {
   if (!boomDialog.open) return;
-  const socket=sockets().find(s=>s.id===setup.tokens[0]) || SOCKETS[0];
+  const socket=sockets().find(s=>s.id===setup.tokens[0]) || sockets()[0];
   const jumbo=setup.jumbo || !setup.tokens.length;
   const time=previewStart===null ? 0 : Math.max(0,(now-previewStart)/1000);
   if (time>=timing.durationMs/1000) previewStart=null;
@@ -550,7 +569,7 @@ find('preview-boom').addEventListener('click',()=>{
 });
 new ResizeObserver(()=>drawBoomPreview(performance.now())).observe(previewCanvas);
 
-document.addEventListener('visibilitychange', () => { lastTick = null; });
+document.addEventListener('visibilitychange', () => { lastTick = null; if (document.hidden) sound.stopFoley(); });
 new ResizeObserver(draw).observe(canvas);
 setPhase('prep');
 preferences();
